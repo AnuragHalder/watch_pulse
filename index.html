@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Watch Pulse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet screening-room instrument; clinical, calm.
+   IDEA: an audience-test console beside a cinema screen.
+   PICTURE: the video itself, with a live pulse strip; the report's timeline.
+   COLOUR and TYPE: near-black room, lime pulse, coral for drop-offs; Inter Tight + Inter.
+   LAYOUT: one column; screen first, HUD under it, report below. */
+:root{color-scheme:dark;--bg:#0c0e12;--panel:#151922;--line:#262c38;--ink:#eef0f4;--mute:#9aa3b2;--pulse:#c8f169;--drop:#ff6f59;--sky:#7cc4ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,6vw,46px);font-weight:800}
+h2{font-size:22px;font-weight:600;margin-bottom:12px}
+.wrap{max-width:980px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+.lede{color:var(--mute);max-width:62ch;margin:10px 0 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:20px}
+.step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.step:first-child{border-top:0}
+.n{width:32px;height:32px;border-radius:50%;background:#222836;display:grid;place-items:center;font-weight:600;color:var(--pulse)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
+button,.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:#1d2330;color:var(--ink);cursor:pointer}
+button.primary{background:var(--pulse);color:#10140a;border-color:var(--pulse)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,label.btn:focus-within{outline:3px solid var(--sky);outline-offset:2px}
+input[type=url]{font:16px Inter,sans-serif;min-height:44px;flex:1 1 220px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#0f1218;color:var(--ink)}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.small{font-size:14px;color:var(--mute)}
+#status{margin-top:14px;font-size:15px;color:var(--sky);min-height:1.5em}
+.screen{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:16/9}
+.screen video{width:100%;height:100%;display:block;background:#000}
+.screen video[hidden],#embed[hidden]{display:none}
+#embed{position:absolute;inset:0}
+#embed iframe,#embed>div{width:100%;height:100%;border:0;display:block}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(6,8,12,.82);padding:20px}
+.overlay[hidden]{display:none}
+.target{width:22px;height:22px;border-radius:50%;background:var(--pulse);margin:0 auto 16px;box-shadow:0 0 0 10px rgba(200,241,105,.15);animation:p 1s infinite}
+@keyframes p{50%{box-shadow:0 0 0 18px rgba(200,241,105,.05)}}
+@media (prefers-reduced-motion:reduce){.target{animation:none}}
+.overlay b{font-size:40px;font-family:"Inter Tight",sans-serif;display:block}
+.hud{display:grid;grid-template-columns:220px minmax(0,1fr) auto;gap:18px;align-items:center;margin-top:14px}
+.camwrap{position:relative;width:220px;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#000;border:1px solid var(--line)}
+#cam,#mesh{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+#cam{object-fit:cover;filter:grayscale(.6) brightness(.75)}
+.camlabel{position:absolute;left:8px;bottom:6px;font-size:11px;color:#cfd6e2;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:6px}
+.readouts{display:grid;gap:4px}
+.m{display:grid;grid-template-columns:78px minmax(0,1fr) 40px;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
+.m .meter{margin:0;height:8px}
+.m span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.fig{touch-action:pan-y}
+.tip{position:absolute;top:6px;z-index:2;pointer-events:none;min-width:160px;background:rgba(12,14,18,.94);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.tip[hidden]{display:none}
+.tip b{display:block;font-size:14px;margin-bottom:2px}
+.tip div{display:flex;justify-content:space-between;gap:12px}
+.tip i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+.tip span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+.meter{height:10px;border-radius:6px;background:#232937;overflow:hidden;margin:6px 0 4px}
+.meter i{display:block;height:100%;width:0;background:var(--pulse);transition:width .15s}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--drop);margin-right:6px;vertical-align:1px}
+@media(max-width:600px){.hud{grid-template-columns:140px minmax(0,1fr);gap:12px}.camwrap{width:140px}.camlabel{display:none}.m{grid-template-columns:64px minmax(0,1fr) 30px;font-size:12px}#finish{grid-column:1/-1}}
+.scorebox{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
+.big{font-size:clamp(64px,14vw,104px);font-weight:800;color:var(--pulse)}
+.verdict{font-size:24px;font-weight:600;font-family:"Inter Tight",sans-serif}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1px;background:var(--line);border-radius:12px;overflow:hidden;margin-top:20px}
+.stats div{background:var(--panel);padding:14px}
+.stats b{display:block;font-size:24px;font-family:"Inter Tight",sans-serif;white-space:nowrap}
+.fig{position:relative;height:220px;margin-top:8px;cursor:crosshair}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--mute)}
+.legend span::before{content:"";display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:3px;background:var(--c)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+ul.moments{list-style:none;padding:0;margin:0}
+ul.moments li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+ul.moments button{min-height:36px;padding:0 12px;font-size:14px}
+.bar{display:grid;grid-template-columns:90px minmax(0,1fr) 48px;gap:10px;align-items:center;font-size:15px;margin:6px 0}
+.bar .meter{margin:0}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:rgba(6,8,12,.8)}
+.modal[hidden]{display:none}
+.sheet{width:100%;max-width:440px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.sheet h2{margin-bottom:8px}
+.sheet .row{margin-top:18px}
+.sheet .row button{flex:1 1 120px}
+.sheet .row.rate{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.rate button{min-height:58px;padding:0;font-size:22px;border-radius:14px}
+.rate button:hover{background:var(--pulse);color:#10140a}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:8px}
+.tune{margin-top:18px;display:grid;gap:6px}
+.tune label{display:flex;justify-content:space-between;font-weight:600}
+.tune input{width:100%;min-height:44px;accent-color:var(--pulse)}
+.match{margin-top:16px;padding:12px 14px;border-radius:12px;background:#1b2130;font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Watch Pulse</h1>
+  <p class="lede">Watch any video while your front camera tracks where you look and how you react. At the end you get an engagement score and a second-by-second timeline. Everything runs on your device, and no camera frames leave it.</p>
+
+  <section id="setup" class="card">
+    <div class="step"><div class="n">1</div><div>
+      <strong>Turn on the camera</strong>
+      <div class="small">Loads a face-landmark model (about 4 MB) the first time.</div>
+      <div class="row"><button id="camBtn" class="primary">Enable camera</button></div>
+    </div></div>
+    <div class="step"><div class="n">2</div><div>
+      <strong>Choose what to watch</strong>
+      <div class="small">An episode file from your device, or a YouTube, Vimeo or direct .mp4 link.</div>
+      <div class="row"><label class="btn" style="display:inline-flex;align-items:center">Pick a video file<input id="file" type="file" accept="video/*"></label></div>
+      <div class="row"><input id="url" type="url" placeholder="youtube.com/watch?v=… or vimeo.com/…" aria-label="Video URL"><button id="urlBtn">Use link</button></div>
+      <div id="vname" class="small" style="margin-top:6px"></div>
+    </div></div>
+    <div class="step"><div class="n">3</div><div>
+      <strong>Calibrate and watch</strong>
+      <div class="small">Hold your device as you'll watch, then look at the dot for 3 seconds.</div>
+      <div class="row"><button id="go" class="primary" disabled>Calibrate &amp; start</button></div>
+    </div></div>
+    <div id="status" role="status"></div>
+  </section>
+
+  <section id="stage" hidden style="margin-top:20px">
+    <div class="screen">
+      <video id="vid" playsinline controls preload="metadata"></video>
+      <div id="embed" hidden></div>
+      <div id="calib" class="overlay" hidden><div><div class="target"></div><div id="calibMsg">Look at the dot</div><b id="count">3</b><button id="retry" hidden>Try again</button></div></div>
+    </div>
+    <div class="hud">
+      <div class="camwrap">
+        <video id="cam" muted playsinline autoplay></video>
+        <canvas id="mesh" aria-hidden="true"></canvas>
+        <span class="camlabel">Face mesh · 478 points</span>
+      </div>
+      <div class="readouts">
+        <div class="small"><span class="live"></span><span id="face">Tracking</span> · <span id="expTxt">neutral</span></div>
+        <div class="m"><span>Attention</span><div class="meter"><i id="attBar"></i></div><span id="attTxt">–</span></div>
+        <div class="m"><span>Smile</span><div class="meter"><i id="mSm" style="background:var(--pulse)"></i></div><span id="tSm">0</span></div>
+        <div class="m"><span>Surprise</span><div class="meter"><i id="mSu" style="background:var(--sky)"></i></div><span id="tSu">0</span></div>
+        <div class="m"><span>Tension</span><div class="meter"><i id="mFr" style="background:#ffb400"></i></div><span id="tFr">0</span></div>
+        <div class="m"><span>Eye motion</span><div class="meter"><i id="mEy" style="background:#c9a7ff"></i></div><span id="tEy">0</span></div>
+      </div>
+      <button id="finish">End session</button>
+    </div>
+  </section>
+
+  <section id="report" hidden class="card">
+    <div class="scorebox">
+      <div class="big" id="score">0</div>
+      <div><div class="verdict" id="verdict"></div><div class="small" id="summary"></div></div>
+    </div>
+    <div class="tune">
+      <label for="w">Reaction weight <b id="wv">65%</b></label>
+      <input id="w" type="range" min="0" max="100" step="5" value="65">
+      <div class="small">How much of each second's score depends on a visible reaction. At 65%, a viewer who watches with a blank face scores 35 for that second. Move it to re-score this session.</div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="match" id="match" hidden></div>
+    <h2 style="margin-top:28px">Engagement over the content</h2>
+    <div class="legend"><span style="--c:var(--pulse)">Engagement</span><span style="--c:#3b4a5e">Attention</span><span style="--c:var(--drop)">Looked away</span></div>
+    <div class="fig" id="fig"><canvas id="chart"></canvas><div class="tip" hidden></div></div>
+    <div class="small">Hover or drag across a chart to read exact values. Click or tap to jump the video to that moment.</div>
+    <h2 style="margin-top:28px">Expressions over the content</h2>
+    <div class="legend"><span style="--c:var(--pulse)">Smiling</span><span style="--c:var(--sky)">Surprise</span><span style="--c:#ffb400">Tension</span><span style="--c:#c9a7ff">Eye movement</span></div>
+    <div class="fig" id="fig2"><canvas id="chart2"></canvas><div class="tip" hidden></div></div>
+    <div class="small">Peak strength of each reaction per second, measured above the viewer's own neutral face (0–100). Flat lines mean a blank face.</div>
+    <div class="cols" style="margin-top:24px">
+      <div><h2>Peak moments</h2><ul class="moments" id="peaks"></ul></div>
+      <div><h2>Drop-offs</h2><ul class="moments" id="dips"></ul></div>
+    </div>
+    <h2 style="margin-top:24px">Reactions</h2>
+    <div id="emos"></div>
+    <div class="row" style="margin-top:24px">
+      <button id="again" class="primary">Watch again</button>
+      <button id="other">Pick another video</button>
+      <button id="dl">Download data (JSON)</button>
+    </div>
+  </section>
+</div>
+
+<div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="sheet">
+    <h2 id="mTitle"></h2>
+    <div id="mText" class="small"></div>
+    <div id="mBtns" class="row"></div>
+    <div id="mScale" class="scale" hidden><span>1 · Not engaging</span><span>5 · Extremely</span></div>
+  </div>
+</div>
+
+<script type="module">
+{
+const $=id=>document.getElementById(id);
+const vid=$('vid'),cam=$('cam');
+const say=m=>$('status').textContent=m;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const clamp=x=>Math.min(1,Math.max(0,x));
+let lm=null,stream=null,samples=[],base=null,tracking=false,calibrating=false,calib=[];
+let raf=0,lastDetect=0,lastWall=0,elapsed=0,blinks=0,lastBlink=false,videoName='',rows=[],result=null;
+
+// ---- Sources and players: local file / direct link, YouTube, Vimeo ----
+let source=null,P=null;
+const embed=$('embed');
+const ready=()=>{$('go').disabled=!(source&&lm)};
+function setSource(s){source=s;P=null;videoName=s.name;$('vname').textContent='Selected: '+s.name+(s.kind==='file'?'':' ('+s.kind+')');ready();
+  if(s.kind==='youtube'&&location.protocol==='file:')say('Note: YouTube refuses to play inside pages opened as a local file. Open Watch Pulse from a web address (https or localhost) for YouTube links.');}
+function parseUrl(u){
+  if(!/^https?:\/\//i.test(u))u='https://'+u;
+  let x;try{x=new URL(u)}catch(_){return null}
+  const host=x.hostname.replace(/^(www\.|m\.)/,'');
+  if(host==='youtu.be'){const id=x.pathname.slice(1,12);return id.length===11?{kind:'youtube',id}:null}
+  if(host.endsWith('youtube.com')||host==='youtube-nocookie.com'){
+    let id=x.searchParams.get('v');
+    if(!id){const m=x.pathname.match(/\/(?:embed|shorts|live|v)\/([\w-]{11})/);id=m&&m[1]}
+    return id&&/^[\w-]{11}$/.test(id)?{kind:'youtube',id}:null}
+  if(host.endsWith('vimeo.com')){
+    const m=x.pathname.match(/(?:\/video)?\/(\d+)(?:\/([0-9a-f]+))?/);
+    return m?{kind:'vimeo',id:m[1],h:m[2]||x.searchParams.get('h')||''}:null}
+  return{kind:'file',url:x.href};
+}
+$('file').onchange=e=>{const f=e.target.files[0];if(f)setSource({kind:'file',url:URL.createObjectURL(f),name:f.name})};
+$('urlBtn').onclick=()=>{const u=$('url').value.trim();if(!u)return;const s=parseUrl(u);if(!s){say("That link doesn't look like a YouTube, Vimeo or video file link.");return}s.name=u;setSource(s)};
+$('url').onkeydown=e=>{if(e.key==='Enter')$('urlBtn').click()};
+
+function fileAdapter(s){
+  embed.hidden=true;embed.innerHTML='';vid.hidden=false;vid.src=s.url;
+  vid.onpause=onPaused;
+  return{time:()=>vid.currentTime,dur:()=>vid.duration,playing:()=>!(vid.paused||vid.seeking||vid.ended),ended:()=>vid.ended,paused:()=>vid.paused&&!vid.ended&&!vid.seeking,
+    play:()=>vid.play(),pause:()=>vid.pause(),seek:t=>{try{vid.currentTime=t}catch(_){}}};
+}
+let ytLoad=null,vmLoad=null;
+const addScript=(src,onload)=>new Promise((res,rej)=>{const el=document.createElement('script');el.src=src;el.onerror=()=>rej(new Error('Could not load '+src+' (check your connection)'));if(onload)el.onload=()=>res(onload());document.head.appendChild(el);if(!onload)window.onYouTubeIframeAPIReady=()=>res(window.YT)});
+const YT_ERR={2:'That YouTube link has an invalid video ID.',5:'YouTube could not play this video in the browser.',100:'This YouTube video was not found or is private.',101:"The video's owner doesn't allow it to be played on other sites.",150:"The video's owner doesn't allow it to be played on other sites.",153:'YouTube needs a web address to play. Open Watch Pulse from https or localhost, not as a local file.'};
+async function ytAdapter(s){
+  if(!(window.YT&&YT.Player))await(ytLoad=ytLoad||addScript('https://www.youtube.com/iframe_api').catch(e=>{ytLoad=null;throw e}));
+  vid.pause();vid.hidden=true;embed.hidden=false;embed.innerHTML='<div id="ytp"></div>';
+  const p=await new Promise((res,rej)=>{
+    const to=setTimeout(()=>rej(new Error('The YouTube player did not load.')),20000);
+    const pl=new YT.Player('ytp',{videoId:s.id,width:'100%',height:'100%',
+      playerVars:{playsinline:1,rel:0,modestbranding:1,fs:0},
+      events:{onReady:()=>{clearTimeout(to);res(pl)},
+        onError:e=>{const m=YT_ERR[e.data]||('YouTube error '+e.data);clearTimeout(to);showErr(m);rej(new Error(m))},
+        onStateChange:e=>{if(e.data===0)finish();else if(e.data===2)onPaused()}}});
+  });
+  return{time:()=>p.getCurrentTime()||0,dur:()=>p.getDuration()||NaN,playing:()=>p.getPlayerState()===1,ended:()=>p.getPlayerState()===0,paused:()=>p.getPlayerState()===2,
+    play:()=>p.playVideo(),pause:()=>p.pauseVideo(),seek:t=>p.seekTo(+t,true)};
+}
+async function vmAdapter(s){
+  if(!window.Vimeo)await(vmLoad=vmLoad||addScript('https://player.vimeo.com/api/player.js',()=>window.Vimeo).catch(e=>{vmLoad=null;throw e}));
+  vid.pause();vid.hidden=true;embed.hidden=false;embed.innerHTML='';
+  const p=new Vimeo.Player(embed,{url:'https://vimeo.com/'+s.id+(s.h?'/'+s.h:''),playsinline:true,responsive:false,width:640});
+  let t=0,tw=0,dur=NaN,on=false,busy=false,done=false;
+  const now=()=>performance.now();
+  p.on('timeupdate',d=>{t=d.seconds;tw=now();dur=d.duration});
+  p.on('play',()=>{on=true;done=false;tw=now()});p.on('playing',()=>{on=true;busy=false;tw=now()});
+  p.on('pause',d=>{on=false;t=d.seconds;onPaused()});
+  p.on('seeking',()=>busy=true);p.on('seeked',d=>{busy=false;t=d.seconds;tw=now()});
+  p.on('bufferstart',()=>busy=true);p.on('bufferend',()=>{busy=false;tw=now()});
+  p.on('ended',()=>{on=false;done=true;finish()});
+  p.on('error',e=>showErr('Vimeo: '+(e&&e.message||'playback error')));
+  // Backup in case Vimeo's play/pause events are missed: ask the player directly
+  setInterval(()=>{p.getPaused().then(x=>{if(x)on=false;else if(!done){if(!on)tw=now();on=true}}).catch(()=>{});
+    p.getEnded().then(x=>{if(x){on=false;done=true}}).catch(()=>{})},400);
+  try{await p.ready();dur=await p.getDuration()}
+  catch(e){throw new Error("Vimeo couldn't load this video. It may be private or not allowed to be embedded on other sites.")}
+  return{time:()=>on&&!busy?Math.min(dur||Infinity,t+(now()-tw)/1000):t,dur:()=>dur,playing:()=>on&&!busy,ended:()=>done,paused:()=>!on&&!done&&!busy,
+    play:()=>p.play(),pause:()=>{on=false;return p.pause().catch(()=>{})},seek:x=>{t=+x;tw=now();p.setCurrentTime(+x).catch(()=>{})}};
+}
+const makePlayer=s=>s.kind==='youtube'?ytAdapter(s):s.kind==='vimeo'?vmAdapter(s):fileAdapter(s);
+function showErr(m){P=null;tracking=false;calibrating=false;$('calib').hidden=false;$('calibMsg').textContent=m;$('count').textContent='';$('retry').hidden=false}
+const dur=()=>{const d=P&&P.dur();return isFinite(d)&&d>0?d:NaN};
+
+$('camBtn').onclick=async()=>{
+  const b=$('camBtn');b.disabled=true;
+  try{
+    say('Asking for camera permission…');
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+    cam.srcObject=stream;await cam.play();
+    say('Camera on. Loading the face model…');
+    const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const {FilesetResolver,FaceLandmarker}=await import(V+'/vision_bundle.mjs');
+    const fs=await FilesetResolver.forVisionTasks(V+'/wasm');
+    const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',delegate:d},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true});
+    try{lm=await FaceLandmarker.createFromOptions(fs,opts('GPU'))}catch(_){lm=await FaceLandmarker.createFromOptions(fs,opts('CPU'))}
+    const C=FaceLandmarker,cat=(...k)=>k.flatMap(n=>C[n]||[]);
+    CONN={tess:cat('FACE_LANDMARKS_TESSELATION'),oval:cat('FACE_LANDMARKS_FACE_OVAL'),
+      eyes:cat('FACE_LANDMARKS_LEFT_EYE','FACE_LANDMARKS_RIGHT_EYE'),brows:cat('FACE_LANDMARKS_LEFT_EYEBROW','FACE_LANDMARKS_RIGHT_EYEBROW'),
+      irises:cat('FACE_LANDMARKS_LEFT_IRIS','FACE_LANDMARKS_RIGHT_IRIS'),lips:cat('FACE_LANDMARKS_LIPS')};
+    b.textContent='Camera ready';
+    say(source?'Ready. Press Calibrate & start.':'Ready. Now choose a video.');
+    if(!raf)raf=requestAnimationFrame(loop);
+    ready();
+  }catch(err){
+    b.disabled=false;
+    say('Could not start: '+(err&&err.message||err)+'. Allow camera access, and open this file in Chrome, Edge or Safari (over https or localhost if a direct open is blocked).');
+  }
+};
+
+// One reading of the face: head pose, eye gaze, blink and expression signals
+function read(){
+  const r=lm.detectForVideo(cam,performance.now());
+  const f=r.faceLandmarks&&r.faceLandmarks[0];
+  if(!f||!r.faceBlendshapes[0])return{present:0};
+  const b={};for(const c of r.faceBlendshapes[0].categories)b[c.categoryName]=c.score;
+  const L=f[234],R=f[454],N=f[1],T=f[10],C=f[152];
+  return{present:1,pts:f,
+    yaw:(N.x-L.x)/((R.x-L.x)||1e-6)-.5,
+    pitch:(N.y-T.y)/((C.y-T.y)||1e-6),
+    h:(b.eyeLookOutLeft+b.eyeLookInRight-b.eyeLookInLeft-b.eyeLookOutRight)/2,
+    v:(b.eyeLookUpLeft+b.eyeLookUpRight-b.eyeLookDownLeft-b.eyeLookDownRight)/2,
+    blink:(b.eyeBlinkLeft+b.eyeBlinkRight)/2,
+    smile:(b.mouthSmileLeft+b.mouthSmileRight)/2,
+    surprise:clamp((b.browInnerUp+(b.eyeWideLeft+b.eyeWideRight)/2+b.jawOpen)/2),
+    frown:Math.max((b.browDownLeft+b.browDownRight)/2,(b.mouthFrownLeft+b.mouthFrownRight)/2)};
+}
+// 1 = looking at the screen as during calibration, 0 = looking away / gone / tab hidden
+function attention(s){
+  if(!s.present||document.hidden||!base)return 0;
+  const d=Math.max(Math.abs(s.yaw-base.yaw)/.14,Math.abs(s.pitch-base.pitch)/.12,Math.abs(s.h-base.h)/.45,Math.abs(s.v-base.v)/.4);
+  const a=clamp(1.6-d);
+  return s.blink>.6?a*.3:a;
+}
+// Reactions measured above this viewer's own neutral face (captured at calibration), 0..1
+const over=(v,b,span)=>clamp((v-b-.05)/span);
+const react=s=>!s.present||!base?{sm:0,su:0,fr:0}:{sm:over(s.smile,base.sm,.45),su:over(s.surprise,base.su,.45),fr:over(s.frown,base.fr,.35)};
+const emotion=(s,r)=>!s.present?'away':r.sm>.3?'joy':r.su>.35?'surprise':r.fr>.35?'concern':'neutral';
+let prevGaze=null;
+const EYE_W=.7; // eye movement alone can lift a second to at most 70% of a full facial reaction
+const wReact=()=>(+$('w').value||0)/100;
+$('w').oninput=()=>{$('wv').textContent=$('w').value+'%';if(samples.length&&!$('report').hidden)render()};
+
+// ---- Face mesh overlay on the camera preview ----
+let CONN=null,eyeLive=0;
+const mesh=$('mesh');
+function drawMesh(s,r){
+  const W=mesh.clientWidth,H=mesh.clientHeight;if(!W)return;
+  const dpr=devicePixelRatio||1;
+  if(mesh.width!==Math.round(W*dpr)||mesh.height!==Math.round(H*dpr)){mesh.width=Math.round(W*dpr);mesh.height=Math.round(H*dpr)}
+  const g=mesh.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  if(!s.present||!s.pts||!CONN)return;
+  // map normalised landmarks onto the object-fit:cover preview
+  const vw=cam.videoWidth||640,vh=cam.videoHeight||480,k=Math.max(W/vw,H/vh),ox=(W-vw*k)/2,oy=(H-vh*k)/2;
+  const pt=i=>{const q=s.pts[i]||s.pts[0];return[ox+q.x*vw*k,oy+q.y*vh*k]};
+  const seg=(list,color,w)=>{if(!list.length)return;g.strokeStyle=color;g.lineWidth=w;g.beginPath();
+    for(const c of list){const A=pt(c.start),B=pt(c.end);g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1])}g.stroke()};
+  const brow=Math.max(r.su,r.fr),mouth=Math.max(r.sm,r.fr);
+  seg(CONN.tess,'rgba(124,196,255,.14)',.5);                                   // full 478-point mesh
+  seg(CONN.oval,'rgba(124,196,255,.85)',1.2);                                  // jaw and face outline
+  seg(CONN.brows,`rgba(200,241,105,${.5+.5*brow})`,1.1+2*brow);                // brows: surprise / tension
+  seg(CONN.eyes,'rgba(200,241,105,.95)',1.1);                                  // eyelids: blinks, widening
+  seg(CONN.irises,'#ffffff',1.2);                                              // irises: gaze direction
+  seg(CONN.lips,`rgba(255,180,0,${.55+.45*mouth})`,1.1+2.5*r.sm);              // lips: smile / frown
+  // head-pose axes used for attention
+  g.setLineDash([3,3]);g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=1;g.beginPath();
+  for(const[a1,b1]of[[10,152],[234,454]]){const A=pt(a1),B=pt(b1);g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1])}
+  g.stroke();g.setLineDash([]);
+  g.fillStyle='#ff6f59';for(const i of[1,10,152,234,454]){const[x,y]=pt(i);g.beginPath();g.arc(x,y,2.2,0,7);g.fill()}
+}
+const setM=(bar,txt,v)=>{const p=Math.round(clamp(v)*100);$(bar).style.width=p+'%';$(txt).textContent=p};
+
+function loop(now){
+  raf=requestAnimationFrame(loop);
+  if(!lm||cam.readyState<2||now-lastDetect<66)return;
+  lastDetect=now;
+  let s;try{s=read()}catch(_){return}
+  const r=react(s);
+  drawMesh(s,r);
+  if(calibrating){if(s.present)calib.push(s);return}
+  if(!tracking){lastWall=0;return}
+  const a=attention(s),emo=emotion(s,r);
+  $('attBar').style.width=Math.round(a*100)+'%';
+  $('attTxt').textContent=Math.round(a*100);
+  $('expTxt').textContent=emo;
+  $('face').textContent=s.present?(a>.5?'Watching':'Looking away'):'No face in view';
+  setM('mSm','tSm',r.sm);setM('mSu','tSu',r.su);setM('mFr','tFr',r.fr);
+  if(!P||!P.playing()){lastWall=0;prevGaze=null;eyeLive*=.8;setM('mEy','tEy',eyeLive);return}
+  const closed=s.present&&s.blink>.5;if(closed&&!lastBlink)blinks++;lastBlink=closed;
+  if(lastWall)elapsed+=Math.min(250,now-lastWall);lastWall=now;
+  // Eye movement: gaze shift since the last reading, ignoring tiny jitter, only while looking at the screen
+  let eye=0;
+  if(s.present&&!closed&&prevGaze&&a>.3){const d=Math.hypot(s.h-prevGaze.h,s.v-prevGaze.v);if(d>.04)eye=Math.min(d,.5)}
+  prevGaze=s.present&&!closed?{h:s.h,v:s.v}:null;
+  eyeLive=.8*eyeLive+.2*clamp(eye/.15);setM('mEy','tEy',eyeLive);
+  samples.push({t:P.time(),a,sm:r.sm,su:r.su,fr:r.fr,eye,emo});
+}
+
+async function start(){
+  $('setup').hidden=true;$('report').hidden=true;$('stage').hidden=false;$('retry').hidden=true;
+  samples=[];blinks=0;elapsed=0;base=null;tracking=false;
+  pauses=0;leaves=0;endReason='';selfRating=null;pendingLeave=false;hasPlayed=false;pausedSince=0;
+  const ov=$('calib');ov.hidden=false;
+  if(!P){
+    $('calibMsg').textContent='Loading the video player…';$('count').textContent='';
+    try{P=await makePlayer(source)}catch(e){P=null;showErr(e.message);return}
+  }
+  quietPause();P.seek(0);
+  $('calibMsg').textContent='Look at the dot with a relaxed, neutral face';
+  calib=[];calibrating=true;
+  for(let i=3;i>0;i--){$('count').textContent=i;await sleep(1000)}
+  if(!calibrating)return;
+  calibrating=false;
+  if(calib.length<8){$('calibMsg').textContent="Couldn't see your face clearly. Face the camera in good light.";$('count').textContent='';$('retry').hidden=false;return}
+  const med=k=>{const a=calib.map(c=>c[k]).sort((x,y)=>x-y);return a[a.length>>1]};
+  base={yaw:med('yaw'),pitch:med('pitch'),h:med('h'),v:med('v'),sm:med('smile'),su:med('surprise'),fr:med('frown')};
+  prevGaze=null;
+  ov.hidden=true;tracking=true;
+  try{await P.play()}catch(_){}
+  setTimeout(()=>{if(tracking&&!P.playing())$('face').textContent='Press play on the video to begin'},1500);
+}
+$('go').onclick=start;$('retry').onclick=start;$('again').onclick=start;
+$('other').onclick=()=>{if(P)try{P.pause()}catch(_){}tracking=false;$('stage').hidden=true;$('report').hidden=true;$('setup').hidden=false;say('Choose another video, then press Calibrate & start.')};
+vid.onended=finish;
+$('finish').onclick=()=>{if(tracking){quietPause();askLeave('')}};
+
+// ---- Session flow: pause / leave → "end session?" → rating → report ----
+let modalOpen=false,pauses=0,leaves=0,endReason='',selfRating=null,pendingLeave=false,selfPause=false;
+function quietPause(){selfPause=true;try{P&&P.pause()}catch(_){}setTimeout(()=>selfPause=false,900)}
+function exitFs(){try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});if(vid.webkitDisplayingFullscreen)vid.webkitExitFullscreen()}catch(_){}}
+function ask(title,text,btns,cls){
+  return new Promise(res=>{
+    modalOpen=true;$('mTitle').textContent=title;$('mText').textContent=text;$('mText').hidden=!text;
+    const box=$('mBtns');box.className='row'+(cls?' '+cls:'');box.innerHTML='';
+    $('mScale').hidden=cls!=='rate';
+    for(const b of btns){const el=document.createElement('button');el.textContent=b.label;if(b.primary)el.className='primary';
+      if(b.aria)el.setAttribute('aria-label',b.aria);
+      el.onclick=()=>{$('modal').hidden=true;modalOpen=false;res(b.value)};box.appendChild(el)}
+    $('modal').hidden=false;box.querySelector('button').focus();
+  });
+}
+// Pause detection polls the player's state instead of trusting its events,
+// which embedded players (YouTube/Vimeo) don't always deliver.
+let hasPlayed=false,pausedSince=0;
+function onPaused(){pausedSince=0}
+setInterval(()=>{
+  if(!tracking||!P||document.hidden){pausedSince=0;return}
+  let playing,ended,paused;
+  try{playing=P.playing();ended=P.ended();paused=P.paused()}catch(_){return}
+  if(ended){finish();return}
+  if(playing){hasPlayed=true;pausedSince=0;return}
+  if(!hasPlayed||modalOpen||selfPause||!paused){pausedSince=0;return}
+  if(!pausedSince){pausedSince=performance.now();return}
+  if(performance.now()-pausedSince>=350){pausedSince=0;pauses++;askLeave('You paused the video.')}
+},200);
+async function askLeave(why){
+  exitFs();
+  const yes=await ask('Do you want to leave or end this session?',(why?why+' ':'')+'Choose No to keep watching.',
+    [{label:'No',value:false,primary:true},{label:'Yes',value:true}]);
+  if(!tracking)return;
+  if(yes)endSession('ended-by-viewer');
+  else{try{await P.play()}catch(_){$('face').textContent='Press play on the video to continue'}}
+}
+async function endSession(reason){
+  if(!tracking)return;
+  tracking=false;endReason=reason;quietPause();exitFs();
+  selfRating=await ask('How engaging was this video?','Rate it from 1 to 5.',
+    [1,2,3,4,5].map(n=>({label:String(n),value:n,aria:n+' out of 5'})),'rate');
+  render();
+  $('report').hidden=false;$('report').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function finish(){if(modalOpen){$('modal').hidden=true;modalOpen=false}endSession('video-ended')}
+document.addEventListener('visibilitychange',()=>{
+  if(!tracking)return;
+  if(document.hidden){if(P&&P.playing()){quietPause();pendingLeave=true}}
+  else if(pendingLeave&&!modalOpen){pendingLeave=false;leaves++;askLeave('You left the video.')}
+});
+addEventListener('beforeunload',e=>{if(tracking||modalOpen){e.preventDefault();e.returnValue=''}});
+
+function render(){
+  const m=new Map();
+  // Per second: mean attention; peak smile/surprise/tension (reactions are brief); summed eye movement
+  for(const s of samples){const k=Math.floor(s.t);let o=m.get(k);if(!o){o={a:0,sm:0,su:0,fr:0,eye:0,n:0};m.set(k,o)}
+    o.a+=s.a;o.sm=Math.max(o.sm,s.sm);o.su=Math.max(o.su,s.su);o.fr=Math.max(o.fr,s.fr);o.eye+=s.eye;o.n++}
+  rows=[...m.entries()].sort((p,q)=>p[0]-q[0]).map(([t,o])=>{
+    const E=clamp(o.eye/(o.n/15)/.8);              // eye movement per second, normalised to ~15 readings/s
+    return{t,a:o.a/o.n,sm:o.sm,su:o.su,fr:o.fr,E,act:Math.max(o.sm,o.su,o.fr,EYE_W*E)}});
+  // A reaction lifts the seconds around it too (feelings linger), fading over 3 s
+  for(const r of rows){let best=0;for(const q of rows){const d=Math.abs(q.t-r.t);if(d<=3)best=Math.max(best,q.act*(1-.2*d))}r.x=best}
+  const w=wReact();
+  for(const r of rows)r.eng=r.a*((1-w)+w*r.x);
+  const rated=selfRating!=null?`<div><span class="small">Viewer's rating</span><b>${selfRating} / 5</b></div>`:'';
+  if(rows.length<3){$('score').textContent='–';$('verdict').textContent='Not enough watching to score';$('summary').textContent='Watch at least a few seconds with your face in view.';$('stats').innerHTML=rated;$('match').hidden=true;$('peaks').innerHTML=$('dips').innerHTML=$('emos').innerHTML='';
+    result={video:videoName,endReason,selfRating,pauses,leftVideo:leaves,score:null,perSecond:[]};draw();return}
+  const mean=f=>rows.reduce((s,r)=>s+f(r),0)/rows.length;
+  const score=Math.round(mean(r=>r.eng)*100),att=Math.round(mean(r=>r.a)*100);
+  let away=0,run=0;for(const r of rows){if(r.a<.35)run++;else{if(run>=2)away++;run=0}}if(run>=2)away++;
+  const D=dur()||rows[rows.length-1].t+1;
+  const cover=Math.min(100,Math.round(rows.length/Math.max(1,Math.floor(D))*100));
+  const bpm=elapsed>10000?Math.round(blinks/(elapsed/60000)):null;
+  const emo={};for(const s of samples)emo[s.emo]=(emo[s.emo]||0)+1;
+  const verdict=score>=70?'Gripping':score>=50?'Engaging':score>=30?'Watched, but little reaction':'Lost the viewer';
+  $('score').textContent=score;$('verdict').textContent=verdict;
+  const wp=Math.round(w*100);
+  $('summary').textContent=`Engagement score out of 100 for ${videoName.split('/').pop()}. A second only scores fully when the viewer is watching and reacting (smile, surprise, tension or active eye movement). A blank face while watching scores ${100-wp}.`;
+  const blank=Math.round(rows.filter(r=>r.a>=.5&&r.x<.1).length/rows.length*100);
+  const reactive=Math.round(rows.filter(r=>r.act>=.3).length/rows.length*100);
+  const cam5=Math.round((1+score/25)*10)/10;
+  const gap=selfRating==null?null:Math.round((selfRating-cam5)*10)/10;
+  $('match').hidden=selfRating==null;
+  if(selfRating!=null)$('match').textContent=Math.abs(gap)<=.75
+    ?`The viewer's rating (${selfRating}/5) matches the camera reading (${cam5}/5).`
+    :`The viewer rated it ${selfRating}/5, while the camera read ${cam5}/5. They ${gap>0?'said it was more engaging than they looked':'looked more engaged than they said'}.`;
+  $('stats').innerHTML=rated+`<div><span class="small">Camera score (1–5)</span><b>${cam5} / 5</b></div>`+[['Attention',att+'%'],['Time reacting',reactive+'%'],['Time blank-faced',blank+'%'],['Looked away',away+(away===1?' time':' times')],['Runtime watched',cover+'%'],['Blink rate',bpm==null?'–':bpm+'/min']].map(([l,v])=>`<div><span class="small">${l}</span><b>${v}</b></div>`).join('');
+  // 5-second windows for peaks and dips
+  const W=Math.min(5,rows.length),win=[];
+  for(let i=0;i+W<=rows.length;i++){let s=0;for(let j=i;j<i+W;j++)s+=rows[j].eng;win.push({t:rows[i].t,v:s/W})}
+  const pick=(arr)=>{const out=[];for(const w of arr){if(out.every(o=>Math.abs(o.t-w.t)>=W))out.push(w);if(out.length===3)break}return out};
+  const li=w=>`<li><span>${fmt(w.t)}–${fmt(w.t+W)} · ${Math.round(w.v*100)}</span><button data-t="${w.t}">Replay</button></li>`;
+  $('peaks').innerHTML=pick([...win].sort((p,q)=>q.v-p.v)).map(li).join('');
+  $('dips').innerHTML=pick([...win].sort((p,q)=>p.v-q.v)).map(li).join('');
+  const total=samples.length||1,names={joy:'Smiling',surprise:'Surprised',concern:'Tense',neutral:'Neutral',away:'No face'};
+  $('emos').innerHTML=Object.keys(names).map(k=>{const p=Math.round((emo[k]||0)/total*100);return`<div class="bar"><span>${names[k]}</span><div class="meter"><i style="width:${p}%;background:${k==='away'?'var(--drop)':k==='neutral'?'#5b6578':'var(--pulse)'}"></i></div><span>${p}%</span></div>`}).join('');
+  const f3=v=>+v.toFixed(3);
+  result={video:videoName,endReason,selfRating,cameraScore1to5:cam5,ratingMinusCamera:gap,score,verdict,reactionWeight:w,
+    attentionPct:att,reactingPct:reactive,blankFacePct:blank,lookAways:away,pauses,leftVideo:leaves,
+    runtimeWatchedPct:cover,blinksPerMin:bpm,reactions:emo,
+    perSecond:rows.map(r=>({t:r.t,attention:f3(r.a),smile:f3(r.sm),surprise:f3(r.su),tension:f3(r.fr),eyeMovement:f3(r.E),reaction:f3(r.x),engagement:f3(r.eng)}))};
+  draw();
+}
+const seek=t=>{if(P)P.seek(+t);$('stage').scrollIntoView({behavior:'smooth'})};
+$('peaks').onclick=$('dips').onclick=e=>{const t=e.target.dataset&&e.target.dataset.t;if(t!=null)seek(t)};
+
+const fig=$('fig'),cv=$('chart'),fig2=$('fig2'),cv2=$('chart2');
+// Shared axes; returns null when there's nothing to plot
+function frame(f,c){
+  const W=f.clientWidth,H=f.clientHeight,dpr=devicePixelRatio||1;
+  c.width=W*dpr;c.height=H*dpr;const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  if(rows.length<2||!W)return null;
+  const p={l:34,r:8,t:10,b:24},maxT=Math.max(rows[rows.length-1].t+1,dur()||0);
+  const X=t=>p.l+t/maxT*(W-p.l-p.r),Y=v=>p.t+(1-v)*(H-p.t-p.b);
+  g.font='12px Inter,sans-serif';g.fillStyle='#9aa3b2';g.strokeStyle='#262c38';g.lineWidth=1;
+  for(const v of [0,.5,1]){g.beginPath();g.moveTo(p.l,Y(v));g.lineTo(W-p.r,Y(v));g.stroke();g.fillText(v*100,4,Y(v)+4)}
+  const ticks=W<520?3:6;for(let i=0;i<=ticks;i++){const t=maxT*i/ticks;g.textAlign=i===0?'left':i===ticks?'right':'center';g.fillText(fmt(t),X(t),H-6)}
+  g.textAlign='left';
+  f.onclick=e=>{const b=f.getBoundingClientRect(),t=(e.clientX-b.left-p.l)/(W-p.l-p.r)*maxT;if(t>=0&&t<=maxT)seek(t)};
+  return(f._F={g,X,Y,H,W,p,maxT});
+}
+function line(F,key,color,w){
+  const{g,X,Y}=F;g.strokeStyle=color;g.lineWidth=w;g.lineJoin='round';g.beginPath();
+  rows.forEach((r,i)=>{const x=X(r.t+.5),y=Y(clamp(r[key]));(i&&r.t-rows[i-1].t<=2)?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();
+}
+function draw(){
+  const F=frame(fig,cv);
+  if(F){const{g,X,Y,H,p}=F;
+    for(const r of rows){if(r.a<.35){g.fillStyle='rgba(255,111,89,.28)';g.fillRect(X(r.t),p.t,Math.max(1,X(r.t+1)-X(r.t)),H-p.t-p.b)}}
+    g.fillStyle='#3b4a5e';
+    for(const r of rows)g.fillRect(X(r.t),Y(r.a),Math.max(1,X(r.t+1)-X(r.t)-.5),Y(0)-Y(r.a));
+    line(F,'eng','#c8f169',2.5);}
+  const F2=frame(fig2,cv2);
+  if(F2){line(F2,'E','#c9a7ff',1.5);line(F2,'fr','#ffb400',2);line(F2,'su','#7cc4ff',2);line(F2,'sm','#c8f169',2.5)}
+}
+const ro=new ResizeObserver(draw);ro.observe(fig);ro.observe(fig2);
+
+// ---- Hover / drag readout: guide line, dots on each series, value card ----
+const SERIES=new Map([
+  [fig,[['eng','Engagement','#c8f169'],['a','Attention','#8fa3bf']]],
+  [fig2,[['sm','Smiling','#c8f169'],['su','Surprise','#7cc4ff'],['fr','Tension','#ffb400'],['E','Eye movement','#c9a7ff']]]]);
+function hover(f,e){
+  const F0=f._F;if(!F0||!rows.length)return;
+  const b=f.getBoundingClientRect(),x=e.clientX-b.left;
+  const t=(x-F0.p.l)/(F0.W-F0.p.l-F0.p.r)*F0.maxT;
+  let r=null,bd=1e9;for(const q of rows){const d=Math.abs(q.t+.5-t);if(d<bd){bd=d;r=q}}
+  const tip=f.querySelector('.tip');
+  if(!r||bd>1.5){unhover(f);return}
+  draw();
+  const F=f._F;if(!F)return;
+  const{g,X,Y,H,W,p}=F,gx=X(r.t+.5);
+  g.strokeStyle='rgba(238,240,244,.6)';g.lineWidth=1;g.beginPath();g.moveTo(gx,p.t);g.lineTo(gx,H-p.b);g.stroke();
+  const S=SERIES.get(f);
+  for(const[k,,c]of S){g.fillStyle=c;g.strokeStyle='#0c0e12';g.lineWidth=2;g.beginPath();g.arc(gx,Y(clamp(r[k])),4.5,0,7);g.fill();g.stroke()}
+  tip.innerHTML=`<b>${fmt(r.t)}${f===fig&&r.a<.35?' · looked away':''}</b>`+
+    S.map(([k,n,c])=>`<div><span><i style="background:${c}"></i>${n}</span><span>${Math.round(clamp(r[k])*100)}</span></div>`).join('');
+  tip.hidden=false;
+  const tw=tip.offsetWidth;tip.style.left=(gx+12+tw>W?Math.max(0,gx-12-tw):gx+12)+'px';
+}
+function unhover(f){const tip=f.querySelector('.tip');if(!tip.hidden){tip.hidden=true;draw()}}
+for(const f of[fig,fig2]){
+  f.addEventListener('pointermove',e=>hover(f,e));
+  f.addEventListener('pointerdown',e=>hover(f,e));
+  f.addEventListener('pointerleave',()=>unhover(f));
+}
+
+$('dl').onclick=()=>{if(!result)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));a.download='watch-pulse-report.json';a.click()};
+}
+</script>
+</body>
+</html>
