@@ -34,6 +34,18 @@ https://<username>.github.io/watch_pulse/?content=dQw4w9WgXcQ
 
 The video's owner must allow embedding on other sites.
 
+## Study database (optional)
+
+With a Supabase project connected (see **[SETUP.md](SETUP.md)**), participants:
+
+1. sign in with Google (their account ID becomes the participant ID, consistent across devices),
+2. give age band (BARC India ranges, adults only), gender, and consent — once,
+3. watch; the session, per-second measurements and events are saved under the YouTube video ID.
+
+Uploads are queued on the device and retried automatically if the connection drops. Database views pool valid first viewings into a score and an audience curve per video, overall and by age band and gender.
+
+Files: [`supabase/schema.sql`](supabase/schema.sql) (tables, security rules, views) and [`config.js`](config.js) (project URL and public key). Leave `config.js` empty to run without a database.
+
 ## Running it
 
 The camera and YouTube need the page to be served from `https://` or `localhost`, not opened as a file.

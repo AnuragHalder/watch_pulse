@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Watch Pulse</title>
+<script src="config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -14,6 +15,7 @@
    LAYOUT: one column; screen first, HUD under it, report below. */
 :root{color-scheme:dark;--bg:#0c0e12;--panel:#151922;--line:#262c38;--ink:#eef0f4;--mute:#9aa3b2;--pulse:#c8f169;--drop:#ff6f59;--sky:#7cc4ff}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
 h1{font-size:clamp(30px,6vw,46px);font-weight:800}
@@ -23,13 +25,28 @@ h2{font-size:22px;font-weight:600;margin-bottom:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:20px}
 .step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid var(--line)}
 .step:first-child{border-top:0}
+#setup{counter-reset:st}
+.step .n::before{counter-increment:st;content:counter(st)}
+.pform{display:grid;gap:16px;margin-top:12px;max-width:560px}
+.pform label.f{display:grid;gap:6px;font-weight:600}
+.pform select{font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:#0f1218;color:var(--ink)}
+.pform fieldset{border:0;padding:0;margin:0}
+.pform legend{font-weight:600;margin-bottom:8px;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;cursor:pointer}
+.chips label:has(input:checked){border-color:var(--pulse);background:#1f2a12}
+.chips input{accent-color:var(--pulse)}
+.check{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;font-size:15px}
+.check input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--pulse)}
+.err{color:var(--drop);font-size:14px;min-height:1.2em}
+.who{font-size:15px}
 .n{width:32px;height:32px;border-radius:50%;background:#222836;display:grid;place-items:center;font-weight:600;color:var(--pulse)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px}
 button,.btn{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:#1d2330;color:var(--ink);cursor:pointer}
 button.primary{background:var(--pulse);color:#10140a;border-color:var(--pulse)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible,label.btn:focus-within{outline:3px solid var(--sky);outline-offset:2px}
-input[type=url]{font:16px Inter,sans-serif;min-height:44px;flex:1 1 220px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#0f1218;color:var(--ink)}
+#url{font:16px Inter,sans-serif;min-height:44px;flex:1 1 220px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#0f1218;color:var(--ink)}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .small{font-size:14px;color:var(--mute)}
 #status{margin-top:14px;font-size:15px;color:var(--sky);min-height:1.5em}
@@ -111,12 +128,44 @@ ul.moments button{min-height:36px;padding:0 12px;font-size:14px}
   <p class="lede">Watch any video while your front camera tracks where you look and how you react. At the end you get an engagement score and a second-by-second timeline. Everything runs on your device, and no camera frames leave it.</p>
 
   <section id="setup" class="card">
-    <div class="step"><div class="n">1</div><div>
+    <div class="step" id="stepAuth" hidden><div class="n"></div><div>
+      <strong>Sign in</strong>
+      <div class="small">Your Google account keeps your viewings linked to you across devices. Your name and email are not stored with your results.</div>
+      <div class="row" id="authOut"><button id="gBtn" class="primary">Continue with Google</button></div>
+      <div class="row" id="authIn" hidden><span id="who" class="who"></span><button id="signOut">Sign out</button></div>
+    </div></div>
+    <div class="step" id="stepProfile" hidden><div class="n"></div><div>
+      <strong>About you</strong>
+      <div class="small">Asked once, and used only to compare results between groups of viewers.</div>
+      <form id="pform" class="pform" novalidate>
+        <label class="f">Age group
+          <select id="age" required>
+            <option value="">Choose your age group</option>
+            <option value="18-21">18–21</option><option value="22-30">22–30</option><option value="31-40">31–40</option>
+            <option value="41-50">41–50</option><option value="51-60">51–60</option><option value="61+">61 or older</option>
+          </select>
+        </label>
+        <fieldset><legend>Gender</legend>
+          <div class="chips">
+            <label><input type="radio" name="gender" value="male"> Male</label>
+            <label><input type="radio" name="gender" value="female"> Female</label>
+            <label><input type="radio" name="gender" value="non_binary_other"> Non-binary / other</label>
+            <label><input type="radio" name="gender" value="prefer_not_to_say"> Prefer not to say</label>
+          </div>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="adult"> <span>I am 18 or older.</span></label>
+        <label class="check"><input type="checkbox" id="consent"> <span>I agree that Watch Pulse may use my camera while I watch, to measure attention and facial reactions. No video or images of me are stored, only these measurements, linked to my account. I can stop at any time.</span></label>
+        <div class="err" id="pErr" role="alert"></div>
+        <div class="row" style="margin-top:0"><button class="primary" type="submit" id="pSave">Save</button></div>
+      </form>
+      <div class="row" id="psum" hidden><span id="pText" class="who"></span><button id="pEdit" type="button">Edit</button></div>
+    </div></div>
+    <div class="step"><div class="n"></div><div>
       <strong>Turn on the camera</strong>
       <div class="small">Loads a face-landmark model (about 4 MB) the first time.</div>
       <div class="row"><button id="camBtn" class="primary">Enable camera</button></div>
     </div></div>
-    <div class="step"><div class="n">2</div><div>
+    <div class="step"><div class="n"></div><div>
       <strong>Choose the YouTube video</strong>
       <div class="small">Paste a YouTube link or the 11-character video ID. The video ID is used as the content ID.</div>
       <div class="row"><input id="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="youtube.com/watch?v=… or video ID" aria-label="YouTube link or video ID"><button id="urlBtn">Load video</button></div>
@@ -125,10 +174,11 @@ ul.moments button{min-height:36px;padding:0 12px;font-size:14px}
         <div><div id="vtitle" class="vt"></div><div id="vmeta" class="small"></div></div>
       </div>
     </div></div>
-    <div class="step"><div class="n">3</div><div>
+    <div class="step"><div class="n"></div><div>
       <strong>Calibrate and watch</strong>
       <div class="small">Hold your device as you'll watch, then look at the dot for 3 seconds.</div>
       <div class="row"><button id="go" class="primary" disabled>Calibrate &amp; start</button></div>
+      <div id="goHint" class="small" style="margin-top:6px"></div>
     </div></div>
     <div id="status" role="status"></div>
   </section>
@@ -168,6 +218,7 @@ ul.moments button{min-height:36px;padding:0 12px;font-size:14px}
     </div>
     <div class="stats" id="stats"></div>
     <div class="match" id="match" hidden></div>
+    <div class="small" id="sync" role="status" hidden style="margin-top:10px"></div>
     <h2 style="margin-top:28px">Engagement over the content</h2>
     <div class="legend"><span style="--c:var(--pulse)">Engagement</span><span style="--c:#3b4a5e">Attention</span><span style="--c:var(--drop)">Looked away</span></div>
     <div class="fig" id="fig"><canvas id="chart"></canvas><div class="tip" hidden></div></div>
@@ -213,6 +264,12 @@ ul.moments button{min-height:36px;padding:0 12px;font-size:14px}
 {
 const $=id=>document.getElementById(id);
 const cam=$('cam');
+const APP_VERSION='1.4.0',SCORING_VERSION='s1',CONSENT_VERSION='v1';
+const CFG=window.WATCH_PULSE_CONFIG||{};
+const DB_ON=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey);
+const SUPABASE_JS='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js';
+let sb=null,user=null,profile=null,sessionId=null,sessionBase=null;
+const dirty=new Set();
 const say=m=>$('status').textContent=m;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
@@ -223,7 +280,11 @@ let raf=0,lastDetect=0,lastWall=0,elapsed=0,blinks=0,lastBlink=false,videoName='
 // ---- Content: YouTube only. The 11-character YouTube video ID is the content ID. ----
 let source=null,P=null;
 const embed=$('embed');
-const ready=()=>{$('go').disabled=!(source&&lm)};
+function ready(){
+  const acct=!DB_ON||(user&&profileOk());
+  $('go').disabled=!(source&&lm&&acct);
+  $('goHint').textContent=DB_ON&&!user?'Sign in first.':DB_ON&&!profileOk()?'Complete “About you” first.':!lm?'Turn on the camera first.':!source?'Choose a video first.':'';
+}
 const contentLabel=()=>source?(source.title?`“${source.title}” (${source.id})`:source.id):'';
 function youtubeId(u){
   u=u.trim();
@@ -250,7 +311,7 @@ function showMeta(){
   if(!source)return;
   $('vcard').hidden=false;
   $('vthumb').src='https://i.ytimg.com/vi/'+source.id+'/mqdefault.jpg';
-  $('vthumb').alt=source.title||'';
+  $('vthumb').style.visibility='visible';$('vthumb').onerror=()=>{$('vthumb').style.visibility='hidden'};
   $('vtitle').textContent=source.title||(source.lookup?'Looking up title…':'Title unavailable');
   $('vmeta').textContent='Content ID: '+source.id+(source.channel?' · '+source.channel:'');
 }
@@ -399,7 +460,7 @@ function faceFit(s){
   return{ok:true};
 }
 function openFit(){
-  fitOpen=true;faceOuts++;outSince=0;okSince=0;quietPause();exitFs();
+  fitOpen=true;faceOuts++;outSince=0;okSince=0;quietPause();exitFs();logEvent('face_out');
   $('fitMsg').textContent='Looking for your face…';$('fitMsg').className='fitmsg';$('fitModal').hidden=false;
 }
 function updateFit(fit,now){
@@ -409,7 +470,7 @@ function updateFit(fit,now){
 }
 async function closeFit(resume){
   fitOpen=false;$('fitModal').hidden=true;outSince=0;
-  if(resume&&tracking&&P){try{await P.play()}catch(_){}
+  if(resume&&tracking&&P){logEvent('face_back');try{await P.play()}catch(_){}
     setTimeout(()=>{if(tracking&&P&&!P.playing()&&!fitOpen)$('face').textContent='Press play on the video to continue'},1500)}
 }
 $('fitEnd').onclick=()=>{closeFit(false);endSession('ended-by-viewer')};
@@ -444,12 +505,14 @@ function loop(now){
   if(s.present&&!closed&&prevGaze&&a>.3){const d=Math.hypot(s.h-prevGaze.h,s.v-prevGaze.v);if(d>.04)eye=Math.min(d,.5)}
   prevGaze=s.present&&!closed?{h:s.h,v:s.v}:null;
   eyeLive=.8*eyeLive+.2*clamp(eye/.15);setM('mEy','tEy',eyeLive);
-  samples.push({t:P.time(),a,sm:r.sm,su:r.su,fr:r.fr,eye,emo});
+  const ct=P.time();
+  samples.push({t:ct,a,sm:r.sm,su:r.su,fr:r.fr,eye,emo,f:s.present?1:0});
+  if(sessionId)dirty.add(Math.floor(ct));
 }
 
 async function start(){
   $('setup').hidden=true;$('report').hidden=true;$('stage').hidden=false;$('retry').hidden=true;
-  samples=[];blinks=0;elapsed=0;base=null;tracking=false;
+  samples=[];blinks=0;elapsed=0;base=null;tracking=false;sessionId=null;sessionBase=null;dirty.clear();
   pauses=0;leaves=0;endReason='';selfRating=null;pendingLeave=false;hasPlayed=false;pausedSince=0;faceOuts=0;outSince=0;
   const ov=$('calib');ov.hidden=false;
   if(!P){
@@ -467,6 +530,10 @@ async function start(){
   const med=k=>{const a=calib.map(c=>c[k]).sort((x,y)=>x-y);return a[a.length>>1]};
   base={yaw:med('yaw'),pitch:med('pitch'),h:med('h'),v:med('v'),sm:med('smile'),su:med('surprise'),fr:med('frown')};
   prevGaze=null;
+  if(DB_ON){
+    $('calibMsg').textContent='Checking the video with the study database…';$('count').textContent='';
+    if(!await openDbSession())return;
+  }
   ov.hidden=true;tracking=true;
   try{await P.play()}catch(_){}
   setTimeout(()=>{if(tracking&&!P.playing())$('face').textContent='Press play on the video to begin'},1500);
@@ -502,7 +569,7 @@ setInterval(()=>{
   if(playing){hasPlayed=true;pausedSince=0;return}
   if(!hasPlayed||modalOpen||fitOpen||selfPause||!paused){pausedSince=0;return}
   if(!pausedSince){pausedSince=performance.now();return}
-  if(performance.now()-pausedSince>=350){pausedSince=0;pauses++;askLeave('You paused the video.')}
+  if(performance.now()-pausedSince>=350){pausedSince=0;pauses++;logEvent('pause');askLeave('You paused the video.')}
 },200);
 async function askLeave(why){
   exitFs();
@@ -510,7 +577,7 @@ async function askLeave(why){
     [{label:'No',value:false,primary:true},{label:'Yes',value:true}]);
   if(!tracking)return;
   if(yes)endSession('ended-by-viewer');
-  else{try{await P.play()}catch(_){$('face').textContent='Press play on the video to continue'}}
+  else{logEvent('resume');try{await P.play()}catch(_){$('face').textContent='Press play on the video to continue'}}
 }
 async function endSession(reason){
   if(!tracking)return;
@@ -518,24 +585,28 @@ async function endSession(reason){
   selfRating=await ask('How engaging was this video?','Rate it from 1 to 5.',
     [1,2,3,4,5].map(n=>({label:String(n),value:n,aria:n+' out of 5'})),'rate');
   render();
-  $('report').hidden=false;$('report').scrollIntoView({behavior:'smooth',block:'start'});
+  logEvent('end',{reason});uploadFinal();
+  $('report').hidden=false;syncStatus();$('report').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function finish(){if(modalOpen){$('modal').hidden=true;modalOpen=false}endSession('video-ended')}
 document.addEventListener('visibilitychange',()=>{
   if(!tracking)return;
   if(document.hidden){if(P&&P.playing()){quietPause();pendingLeave=true}}
-  else if(pendingLeave&&!modalOpen){pendingLeave=false;leaves++;askLeave('You left the video.')}
+  else if(pendingLeave&&!modalOpen){pendingLeave=false;leaves++;logEvent('leave');askLeave('You left the video.')}
 });
 addEventListener('beforeunload',e=>{if(tracking||modalOpen){e.preventDefault();e.returnValue=''}});
 
-function render(){
+// Per second: mean attention and face presence; peak smile/surprise/tension (reactions are brief); summed eye movement
+function perSecond(list){
   const m=new Map();
-  // Per second: mean attention; peak smile/surprise/tension (reactions are brief); summed eye movement
-  for(const s of samples){const k=Math.floor(s.t);let o=m.get(k);if(!o){o={a:0,sm:0,su:0,fr:0,eye:0,n:0};m.set(k,o)}
-    o.a+=s.a;o.sm=Math.max(o.sm,s.sm);o.su=Math.max(o.su,s.su);o.fr=Math.max(o.fr,s.fr);o.eye+=s.eye;o.n++}
-  rows=[...m.entries()].sort((p,q)=>p[0]-q[0]).map(([t,o])=>{
+  for(const s of list){const k=Math.floor(s.t);let o=m.get(k);if(!o){o={a:0,sm:0,su:0,fr:0,eye:0,f:0,n:0};m.set(k,o)}
+    o.a+=s.a;o.sm=Math.max(o.sm,s.sm);o.su=Math.max(o.su,s.su);o.fr=Math.max(o.fr,s.fr);o.eye+=s.eye;o.f+=s.f;o.n++}
+  return[...m.entries()].sort((p,q)=>p[0]-q[0]).map(([t,o])=>{
     const E=clamp(o.eye/(o.n/15)/.8);              // eye movement per second, normalised to ~15 readings/s
-    return{t,a:o.a/o.n,sm:o.sm,su:o.su,fr:o.fr,E,act:Math.max(o.sm,o.su,o.fr,EYE_W*E)}});
+    return{t,n:o.n,face:o.f/o.n,a:o.a/o.n,sm:o.sm,su:o.su,fr:o.fr,E,act:Math.max(o.sm,o.su,o.fr,EYE_W*E)}});
+}
+function render(){
+  rows=perSecond(samples);
   // A reaction lifts the seconds around it too (feelings linger), fading over 3 s
   for(const r of rows){let best=0;for(const q of rows){const d=Math.abs(q.t-r.t);if(d<=3)best=Math.max(best,q.act*(1-.2*d))}r.x=best}
   const w=wReact();
@@ -574,7 +645,7 @@ function render(){
   $('emos').innerHTML=Object.keys(names).map(k=>{const p=Math.round((emo[k]||0)/total*100);return`<div class="bar"><span>${names[k]}</span><div class="meter"><i style="width:${p}%;background:${k==='away'?'var(--drop)':k==='neutral'?'#5b6578':'var(--pulse)'}"></i></div><span>${p}%</span></div>`}).join('');
   const f3=v=>+v.toFixed(3);
   result={contentId:source.id,contentTitle:source.title||null,channel:source.channel||null,faceOutOfFrame:faceOuts,endReason,selfRating,cameraScore1to5:cam5,ratingMinusCamera:gap,score,verdict,reactionWeight:w,
-    attentionPct:att,reactingPct:reactive,blankFacePct:blank,lookAways:away,pauses,leftVideo:leaves,
+    attentionPct:att,facePresentPct:Math.round(mean(r=>r.face)*100),reactingPct:reactive,blankFacePct:blank,lookAways:away,pauses,leftVideo:leaves,
     runtimeWatchedPct:cover,blinksPerMin:bpm,reactions:emo,
     perSecond:rows.map(r=>({t:r.t,attention:f3(r.a),smile:f3(r.sm),surprise:f3(r.su),tension:f3(r.fr),eyeMovement:f3(r.E),reaction:f3(r.x),engagement:f3(r.eng)}))};
   draw();
@@ -643,6 +714,158 @@ for(const f of[fig,fig2]){
 }
 
 $('dl').onclick=()=>{if(!result)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));a.download='watch-pulse-report.json';a.click()};
+// =====================================================================
+// Study database (Supabase): Google sign-in, profile, session upload.
+// Off when config.js has no Supabase URL/key: the app then runs stand-alone.
+// =====================================================================
+const GENDERS={male:'Male',female:'Female',non_binary_other:'Non-binary / other',prefer_not_to_say:'Prefer not to say'};
+const AGE_LABEL={'61+':'61 or older'};
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+const r4=v=>v==null||!isFinite(v)?null:Math.round(v*1e4)/1e4;
+function profileOk(){return!!(profile&&profile.consent_version===CONSENT_VERSION)}
+
+// ---- Upload queue: kept in this browser until the database confirms each write ----
+const OUTBOX_KEY='wp_outbox_v1';
+let outbox=[];try{outbox=JSON.parse(localStorage.getItem(OUTBOX_KEY)||'[]')}catch(_){outbox=[]}
+let flushing=false,lastErr=null;
+const saveOutbox=()=>{try{localStorage.setItem(OUTBOX_KEY,JSON.stringify(outbox))}catch(_){}};
+function queue(table,list,on){
+  if(!user||!list.length)return;
+  for(let i=0;i<list.length;i+=500)outbox.push({u:user.id,table,rows:list.slice(i,i+500),on});
+  saveOutbox();flush();
+}
+// Errors that retrying can't fix (bad data, permission); anything else is treated as a network problem
+const permanent=e=>!!(e&&e.code&&/^(22|23|42|PGRST1)/.test(String(e.code)));
+async function flush(){
+  if(flushing||!sb||!user)return;
+  flushing=true;
+  try{
+    for(;;){
+      const i=outbox.findIndex(x=>x.u===user.id);
+      if(i<0)break;
+      const it=outbox[i];
+      const{error}=await sb.from(it.table).upsert(it.rows,{onConflict:it.on});
+      if(error&&!permanent(error))throw error;
+      if(error)console.warn('Watch Pulse: dropped a write the database refused',it.table,error);
+      outbox.splice(i,1);saveOutbox();lastErr=null;
+    }
+  }catch(e){lastErr=e}
+  finally{flushing=false;syncStatus()}
+}
+setInterval(flush,10000);addEventListener('online',flush);
+function syncStatus(){
+  const el=$('sync');if(!DB_ON||!el)return;
+  const n=user?outbox.filter(x=>x.u===user.id).length:0;
+  if($('report').hidden){el.hidden=true;return}
+  el.hidden=false;
+  el.textContent=!n?'Results saved to the study database.':lastErr?`Not saved yet: no connection to the study database. ${n} upload${n>1?'s are':' is'} waiting on this device and will retry automatically.`:'Saving results to the study database…';
+}
+
+// ---- Session rows ----
+function dbFail(m){calibrating=false;tracking=false;$('calib').hidden=false;$('calibMsg').textContent=m;$('count').textContent='';$('retry').hidden=false;return false}
+async function openDbSession(){
+  if(!sb||!user||!profileOk())return dbFail('Sign in and complete “About you” before starting.');
+  const d=dur(),D=isFinite(d)?Math.round(d*10)/10:null;
+  const{data,error}=await sb.rpc('register_content',{p_id:source.id,p_title:source.title||'',p_channel:source.channel||'',p_duration:D});
+  if(error)return dbFail(`Couldn't reach the study database (${error.message||'network error'}). Check your connection and try again.`);
+  if(data==='duration_mismatch')return dbFail("This video's length no longer matches the version registered for the study, so its results can't be pooled with earlier viewings. Please tell the researcher.");
+  if(data==='inactive')return dbFail('This video is no longer part of the study.');
+  let study=null;const sq=new URLSearchParams(location.search).get('study');
+  if(sq){
+    const q=await sb.from('studies').select('id,status').eq('id',sq).maybeSingle();
+    if(q.error)return dbFail(`Couldn't check the study code (${q.error.message}).`);
+    if(!q.data)return dbFail(`Unknown study code “${sq}”. Please check the link you were sent.`);
+    if(q.data.status!=='active')return dbFail('This study is closed.');
+    study=q.data.id;
+  }
+  sessionId=uuid();
+  const cal={};for(const k in base)cal[k]=r4(base[k]);
+  sessionBase={id:sessionId,user_id:user.id,content_id:source.id,study_id:study,age_band:profile.age_band,gender:profile.gender,
+    started_at:new Date().toISOString(),app_version:APP_VERSION,scoring_version:SCORING_VERSION,video_duration_s:D,
+    device:{ua:navigator.userAgent,screen:[screen.width,screen.height],viewport:[innerWidth,innerHeight],dpr:devicePixelRatio||1,camera:[cam.videoWidth,cam.videoHeight]},
+    calibration:cal};
+  queue('sessions',[{...sessionBase,reaction_weight:wReact()}],'id');
+  logEvent('start');
+  return true;
+}
+function logEvent(type,detail){
+  if(!sessionId)return;
+  let vt=null;try{vt=P?Math.round(P.time()*10)/10:null}catch(_){}
+  queue('session_events',[{id:uuid(),session_id:sessionId,type,video_t:vt,at:new Date().toISOString(),detail:detail||null}],'id');
+}
+const secRow=r=>({session_id:sessionId,t:r.t,n_samples:r.n,face:r4(r.face),attention:r4(r.a),smile:r4(r.sm),surprise:r4(r.su),tension:r4(r.fr),eye_movement:r4(r.E)});
+// Every 30 s while watching: upload the seconds that changed, so a closed tab loses at most 30 s
+setInterval(()=>{
+  if(!tracking||!sessionId||!dirty.size)return;
+  const keys=new Set(dirty);dirty.clear();
+  queue('session_seconds',perSecond(samples.filter(x=>keys.has(Math.floor(x.t)))).map(secRow),'session_id,t');
+},30000);
+function uploadFinal(){
+  if(!sessionId||!result)return;
+  const R=result;dirty.clear();
+  queue('session_seconds',rows.map(r=>({...secRow(r),reaction:r4(r.x),engagement:r4(r.eng)})),'session_id,t');
+  queue('sessions',[{...sessionBase,ended_at:new Date().toISOString(),end_reason:endReason,self_rating:selfRating,
+    score:R.score??null,camera_score_1to5:R.cameraScore1to5??null,attention_pct:R.attentionPct??null,reacting_pct:R.reactingPct??null,
+    blank_face_pct:R.blankFacePct??null,face_present_pct:R.facePresentPct??null,runtime_watched_pct:R.runtimeWatchedPct??null,
+    look_aways:R.lookAways??null,pauses:R.pauses??pauses,left_video:R.leftVideo??leaves,face_out_of_frame:R.faceOutOfFrame??faceOuts,
+    blinks_per_min:R.blinksPerMin??null,reaction_weight:R.reactionWeight??wReact()}],'id');
+  sessionId=null;syncStatus();
+}
+
+// ---- Sign-in and profile ----
+function showProfile(edit){
+  $('stepProfile').hidden=!user;
+  if(user){
+    const form=edit||!profileOk();
+    $('pform').hidden=!form;$('psum').hidden=form;
+    if(profile){$('age').value=profile.age_band;for(const r of document.querySelectorAll('input[name=gender]'))r.checked=r.value===profile.gender;$('adult').checked=!!profile.is_adult}
+    if(!form)$('pText').textContent=`Age ${AGE_LABEL[profile.age_band]||profile.age_band.replace('-','–')} · ${GENDERS[profile.gender]||profile.gender}`;
+  }
+  ready();
+}
+async function setUser(u){
+  user=u;$('authOut').hidden=!!u;$('authIn').hidden=!u;
+  profile=null;
+  if(u){
+    $('who').textContent='Signed in as '+(u.email||'your Google account');
+    const{data,error}=await sb.from('profiles').select('*').eq('id',u.id).maybeSingle();
+    if(error)say('Could not load your profile: '+error.message);
+    profile=data||null;flush();
+  }
+  showProfile(false);
+}
+$('pform').onsubmit=async e=>{
+  e.preventDefault();
+  const g=document.querySelector('input[name=gender]:checked');
+  if(!$('age').value||!g){$('pErr').textContent='Please choose your age group and gender.';return}
+  if(!$('adult').checked){$('pErr').textContent='This study is for adults only. Please confirm you are 18 or older.';return}
+  if(!$('consent').checked){$('pErr').textContent='Please tick the consent box to take part.';return}
+  $('pErr').textContent='';$('pSave').disabled=true;
+  const{data,error}=await sb.from('profiles').upsert({id:user.id,age_band:$('age').value,gender:g.value,is_adult:true,consent_version:CONSENT_VERSION,consent_at:new Date().toISOString()}).select().single();
+  $('pSave').disabled=false;
+  if(error){$('pErr').textContent='Could not save: '+error.message;return}
+  profile=data;$('consent').checked=false;showProfile(false);
+};
+$('pEdit').onclick=()=>showProfile(true);
+$('gBtn').onclick=async()=>{
+  if(!sb)return;
+  const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname+location.search}});
+  if(error)say('Sign-in failed: '+error.message);
+};
+$('signOut').onclick=async()=>{if(sb)await sb.auth.signOut();setUser(null)};
+async function initDb(){
+  if(!DB_ON){ready();return}
+  $('stepAuth').hidden=false;$('gBtn').disabled=true;ready();
+  try{await addScript(SUPABASE_JS,()=>window.supabase);sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey,{auth:{persistSession:true,detectSessionInUrl:true,flowType:'pkce'}})}
+  catch(_){say("Couldn't load the sign-in service. Check your connection and reload the page.");return}
+  $('gBtn').disabled=false;
+  sb.auth.onAuthStateChange((_ev,session)=>{const u=session&&session.user||null;if((u&&u.id)!==(user&&user.id))setTimeout(()=>setUser(u),0)});
+  const{data}=await sb.auth.getSession();
+  const u=data&&data.session&&data.session.user||null;
+  if((u&&u.id)!==(user&&user.id))await setUser(u);
+}
+initDb();
+
 }
 </script>
 </body>
