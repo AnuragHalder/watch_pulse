@@ -94,6 +94,14 @@ ul.moments button{min-height:36px;padding:0 12px;font-size:14px}
 .tune{margin-top:18px;display:grid;gap:6px}
 .tune label{display:flex;justify-content:space-between;font-weight:600}
 .tune input{width:100%;min-height:44px;accent-color:var(--pulse)}
+.vcard{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;align-items:center;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#10141b}
+.vcard[hidden]{display:none}
+.vcard img{width:120px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:#000}
+.vt{font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.fitbox{position:relative;width:100%;aspect-ratio:4/3;margin-top:14px;border-radius:12px;overflow:hidden;background:#000}
+#fitCv{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1)}
+.fitmsg{margin-top:10px;font-weight:600;color:var(--drop);min-height:1.5em}
+.fitmsg.ok{color:var(--pulse)}
 .match{margin-top:16px;padding:12px 14px;border-radius:12px;background:#1b2130;font-size:15px}
 </style>
 </head>
@@ -109,11 +117,13 @@ ul.moments button{min-height:36px;padding:0 12px;font-size:14px}
       <div class="row"><button id="camBtn" class="primary">Enable camera</button></div>
     </div></div>
     <div class="step"><div class="n">2</div><div>
-      <strong>Choose what to watch</strong>
-      <div class="small">An episode file from your device, or a YouTube, Vimeo or direct .mp4 link.</div>
-      <div class="row"><label class="btn" style="display:inline-flex;align-items:center">Pick a video file<input id="file" type="file" accept="video/*"></label></div>
-      <div class="row"><input id="url" type="url" placeholder="youtube.com/watch?v=… or vimeo.com/…" aria-label="Video URL"><button id="urlBtn">Use link</button></div>
-      <div id="vname" class="small" style="margin-top:6px"></div>
+      <strong>Choose the YouTube video</strong>
+      <div class="small">Paste a YouTube link or the 11-character video ID. The video ID is used as the content ID.</div>
+      <div class="row"><input id="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="youtube.com/watch?v=… or video ID" aria-label="YouTube link or video ID"><button id="urlBtn">Load video</button></div>
+      <div id="vcard" class="vcard" hidden>
+        <img id="vthumb" alt="">
+        <div><div id="vtitle" class="vt"></div><div id="vmeta" class="small"></div></div>
+      </div>
     </div></div>
     <div class="step"><div class="n">3</div><div>
       <strong>Calibrate and watch</strong>
@@ -125,8 +135,7 @@ ul.moments button{min-height:36px;padding:0 12px;font-size:14px}
 
   <section id="stage" hidden style="margin-top:20px">
     <div class="screen">
-      <video id="vid" playsinline controls preload="metadata"></video>
-      <div id="embed" hidden></div>
+      <div id="embed"></div>
       <div id="calib" class="overlay" hidden><div><div class="target"></div><div id="calibMsg">Look at the dot</div><b id="count">3</b><button id="retry" hidden>Try again</button></div></div>
     </div>
     <div class="hud">
@@ -181,6 +190,16 @@ ul.moments button{min-height:36px;padding:0 12px;font-size:14px}
   </section>
 </div>
 
+<div id="fitModal" class="modal" hidden role="alertdialog" aria-modal="true" aria-labelledby="fitTitle" aria-describedby="fitMsg">
+  <div class="sheet">
+    <h2 id="fitTitle">Your complete face is not visible</h2>
+    <div class="small">Please adjust your position so your whole face fits inside the oval. The video continues on its own once it fits.</div>
+    <div class="fitbox"><canvas id="fitCv" aria-hidden="true"></canvas></div>
+    <div id="fitMsg" class="fitmsg" role="status">Looking for your face…</div>
+    <div class="row"><button id="fitEnd">End session</button></div>
+  </div>
+</div>
+
 <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
   <div class="sheet">
     <h2 id="mTitle"></h2>
@@ -193,7 +212,7 @@ ul.moments button{min-height:36px;padding:0 12px;font-size:14px}
 <script type="module">
 {
 const $=id=>document.getElementById(id);
-const vid=$('vid'),cam=$('cam');
+const cam=$('cam');
 const say=m=>$('status').textContent=m;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
@@ -201,42 +220,60 @@ const clamp=x=>Math.min(1,Math.max(0,x));
 let lm=null,stream=null,samples=[],base=null,tracking=false,calibrating=false,calib=[];
 let raf=0,lastDetect=0,lastWall=0,elapsed=0,blinks=0,lastBlink=false,videoName='',rows=[],result=null;
 
-// ---- Sources and players: local file / direct link, YouTube, Vimeo ----
+// ---- Content: YouTube only. The 11-character YouTube video ID is the content ID. ----
 let source=null,P=null;
 const embed=$('embed');
 const ready=()=>{$('go').disabled=!(source&&lm)};
-function setSource(s){source=s;P=null;videoName=s.name;$('vname').textContent='Selected: '+s.name+(s.kind==='file'?'':' ('+s.kind+')');ready();
-  if(s.kind==='youtube'&&location.protocol==='file:')say('Note: YouTube refuses to play inside pages opened as a local file. Open Watch Pulse from a web address (https or localhost) for YouTube links.');}
-function parseUrl(u){
+const contentLabel=()=>source?(source.title?`“${source.title}” (${source.id})`:source.id):'';
+function youtubeId(u){
+  u=u.trim();
+  if(/^[\w-]{11}$/.test(u))return u;                       // bare video ID
   if(!/^https?:\/\//i.test(u))u='https://'+u;
   let x;try{x=new URL(u)}catch(_){return null}
-  const host=x.hostname.replace(/^(www\.|m\.)/,'');
-  if(host==='youtu.be'){const id=x.pathname.slice(1,12);return id.length===11?{kind:'youtube',id}:null}
-  if(host.endsWith('youtube.com')||host==='youtube-nocookie.com'){
-    let id=x.searchParams.get('v');
-    if(!id){const m=x.pathname.match(/\/(?:embed|shorts|live|v)\/([\w-]{11})/);id=m&&m[1]}
-    return id&&/^[\w-]{11}$/.test(id)?{kind:'youtube',id}:null}
-  if(host.endsWith('vimeo.com')){
-    const m=x.pathname.match(/(?:\/video)?\/(\d+)(?:\/([0-9a-f]+))?/);
-    return m?{kind:'vimeo',id:m[1],h:m[2]||x.searchParams.get('h')||''}:null}
-  return{kind:'file',url:x.href};
+  const host=x.hostname.replace(/^(www\.|m\.|music\.)/,'');
+  let id=null;
+  if(host==='youtu.be')id=x.pathname.slice(1,12);
+  else if(host==='youtube.com'||host==='youtube-nocookie.com'){
+    id=x.searchParams.get('v');
+    if(!id){const m=x.pathname.match(/\/(?:embed|shorts|live|v)\/([\w-]{11})/);id=m&&m[1]}}
+  return id&&/^[\w-]{11}$/.test(id)?id:null;
 }
-$('file').onchange=e=>{const f=e.target.files[0];if(f)setSource({kind:'file',url:URL.createObjectURL(f),name:f.name})};
-$('urlBtn').onclick=()=>{const u=$('url').value.trim();if(!u)return;const s=parseUrl(u);if(!s){say("That link doesn't look like a YouTube, Vimeo or video file link.");return}s.name=u;setSource(s)};
+// Title lookup via YouTube's public oEmbed endpoint (falls back to noembed.com); the player's own data is the last resort
+async function fetchMeta(id){
+  const u=encodeURIComponent('https://www.youtube.com/watch?v='+id);
+  for(const ep of['https://www.youtube.com/oembed?format=json&url=','https://noembed.com/embed?url=']){
+    try{const r=await fetch(ep+u);if(!r.ok)continue;const j=await r.json();if(j&&j.title)return{title:String(j.title),channel:String(j.author_name||'')}}catch(_){}
+  }
+  return null;
+}
+function showMeta(){
+  if(!source)return;
+  $('vcard').hidden=false;
+  $('vthumb').src='https://i.ytimg.com/vi/'+source.id+'/mqdefault.jpg';
+  $('vthumb').alt=source.title||'';
+  $('vtitle').textContent=source.title||(source.lookup?'Looking up title…':'Title unavailable');
+  $('vmeta').textContent='Content ID: '+source.id+(source.channel?' · '+source.channel:'');
+}
+async function setSource(id){
+  source={id,title:'',channel:'',lookup:true};P=null;videoName=id;showMeta();ready();
+  if(location.protocol==='file:')say('Note: YouTube refuses to play inside pages opened as a local file. Open Watch Pulse from a web address (https or localhost).');
+  const meta=await fetchMeta(id);
+  if(!source||source.id!==id)return;
+  source.lookup=false;if(meta){source.title=meta.title;source.channel=meta.channel}
+  showMeta();
+}
+$('urlBtn').onclick=()=>{const v=$('url').value;if(!v.trim())return;const id=youtubeId(v);
+  if(!id){say('That is not a YouTube link or video ID. Paste a link like youtube.com/watch?v=… or the 11-character ID.');return}
+  say('');setSource(id)};
 $('url').onkeydown=e=>{if(e.key==='Enter')$('urlBtn').click()};
+{const q=new URLSearchParams(location.search),id=youtubeId(q.get('content')||q.get('v')||'');if(id){$('url').value=id;setSource(id)}}
 
-function fileAdapter(s){
-  embed.hidden=true;embed.innerHTML='';vid.hidden=false;vid.src=s.url;
-  vid.onpause=onPaused;
-  return{time:()=>vid.currentTime,dur:()=>vid.duration,playing:()=>!(vid.paused||vid.seeking||vid.ended),ended:()=>vid.ended,paused:()=>vid.paused&&!vid.ended&&!vid.seeking,
-    play:()=>vid.play(),pause:()=>vid.pause(),seek:t=>{try{vid.currentTime=t}catch(_){}}};
-}
-let ytLoad=null,vmLoad=null;
+let ytLoad=null;
 const addScript=(src,onload)=>new Promise((res,rej)=>{const el=document.createElement('script');el.src=src;el.onerror=()=>rej(new Error('Could not load '+src+' (check your connection)'));if(onload)el.onload=()=>res(onload());document.head.appendChild(el);if(!onload)window.onYouTubeIframeAPIReady=()=>res(window.YT)});
 const YT_ERR={2:'That YouTube link has an invalid video ID.',5:'YouTube could not play this video in the browser.',100:'This YouTube video was not found or is private.',101:"The video's owner doesn't allow it to be played on other sites.",150:"The video's owner doesn't allow it to be played on other sites.",153:'YouTube needs a web address to play. Open Watch Pulse from https or localhost, not as a local file.'};
 async function ytAdapter(s){
   if(!(window.YT&&YT.Player))await(ytLoad=ytLoad||addScript('https://www.youtube.com/iframe_api').catch(e=>{ytLoad=null;throw e}));
-  vid.pause();vid.hidden=true;embed.hidden=false;embed.innerHTML='<div id="ytp"></div>';
+  embed.innerHTML='<div id="ytp"></div>';
   const p=await new Promise((res,rej)=>{
     const to=setTimeout(()=>rej(new Error('The YouTube player did not load.')),20000);
     const pl=new YT.Player('ytp',{videoId:s.id,width:'100%',height:'100%',
@@ -246,30 +283,10 @@ async function ytAdapter(s){
         onStateChange:e=>{if(e.data===0)finish();else if(e.data===2)onPaused()}}});
   });
   return{time:()=>p.getCurrentTime()||0,dur:()=>p.getDuration()||NaN,playing:()=>p.getPlayerState()===1,ended:()=>p.getPlayerState()===0,paused:()=>p.getPlayerState()===2,
-    play:()=>p.playVideo(),pause:()=>p.pauseVideo(),seek:t=>p.seekTo(+t,true)};
+    play:()=>p.playVideo(),pause:()=>p.pauseVideo(),seek:t=>p.seekTo(+t,true),
+    data:()=>{try{return p.getVideoData()}catch(_){return null}}};
 }
-async function vmAdapter(s){
-  if(!window.Vimeo)await(vmLoad=vmLoad||addScript('https://player.vimeo.com/api/player.js',()=>window.Vimeo).catch(e=>{vmLoad=null;throw e}));
-  vid.pause();vid.hidden=true;embed.hidden=false;embed.innerHTML='';
-  const p=new Vimeo.Player(embed,{url:'https://vimeo.com/'+s.id+(s.h?'/'+s.h:''),playsinline:true,responsive:false,width:640});
-  let t=0,tw=0,dur=NaN,on=false,busy=false,done=false;
-  const now=()=>performance.now();
-  p.on('timeupdate',d=>{t=d.seconds;tw=now();dur=d.duration});
-  p.on('play',()=>{on=true;done=false;tw=now()});p.on('playing',()=>{on=true;busy=false;tw=now()});
-  p.on('pause',d=>{on=false;t=d.seconds;onPaused()});
-  p.on('seeking',()=>busy=true);p.on('seeked',d=>{busy=false;t=d.seconds;tw=now()});
-  p.on('bufferstart',()=>busy=true);p.on('bufferend',()=>{busy=false;tw=now()});
-  p.on('ended',()=>{on=false;done=true;finish()});
-  p.on('error',e=>showErr('Vimeo: '+(e&&e.message||'playback error')));
-  // Backup in case Vimeo's play/pause events are missed: ask the player directly
-  setInterval(()=>{p.getPaused().then(x=>{if(x)on=false;else if(!done){if(!on)tw=now();on=true}}).catch(()=>{});
-    p.getEnded().then(x=>{if(x){on=false;done=true}}).catch(()=>{})},400);
-  try{await p.ready();dur=await p.getDuration()}
-  catch(e){throw new Error("Vimeo couldn't load this video. It may be private or not allowed to be embedded on other sites.")}
-  return{time:()=>on&&!busy?Math.min(dur||Infinity,t+(now()-tw)/1000):t,dur:()=>dur,playing:()=>on&&!busy,ended:()=>done,paused:()=>!on&&!done&&!busy,
-    play:()=>p.play(),pause:()=>{on=false;return p.pause().catch(()=>{})},seek:x=>{t=+x;tw=now();p.setCurrentTime(+x).catch(()=>{})}};
-}
-const makePlayer=s=>s.kind==='youtube'?ytAdapter(s):s.kind==='vimeo'?vmAdapter(s):fileAdapter(s);
+const makePlayer=s=>ytAdapter(s);
 function showErr(m){P=null;tracking=false;calibrating=false;$('calib').hidden=false;$('calibMsg').textContent=m;$('count').textContent='';$('retry').hidden=false}
 const dur=()=>{const d=P&&P.dur();return isFinite(d)&&d>0?d:NaN};
 
@@ -335,14 +352,20 @@ $('w').oninput=()=>{$('wv').textContent=$('w').value+'%';if(samples.length&&!$('
 // ---- Face mesh overlay on the camera preview ----
 let CONN=null,eyeLive=0;
 const mesh=$('mesh');
-function drawMesh(s,r){
-  const W=mesh.clientWidth,H=mesh.clientHeight;if(!W)return;
+// cv: target canvas (mirrored by CSS). fit: undefined = mesh only; true/false = also draw the camera image and a fit guide
+function drawMesh(s,r,cv=mesh,fit){
+  const W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
   const dpr=devicePixelRatio||1;
-  if(mesh.width!==Math.round(W*dpr)||mesh.height!==Math.round(H*dpr)){mesh.width=Math.round(W*dpr);mesh.height=Math.round(H*dpr)}
-  const g=mesh.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
-  if(!s.present||!s.pts||!CONN)return;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
   // map normalised landmarks onto the object-fit:cover preview
   const vw=cam.videoWidth||640,vh=cam.videoHeight||480,k=Math.max(W/vw,H/vh),ox=(W-vw*k)/2,oy=(H-vh*k)/2;
+  if(fit!==undefined){
+    try{g.globalAlpha=.8;g.drawImage(cam,ox,oy,vw*k,vh*k);g.globalAlpha=1}catch(_){}
+    g.setLineDash([8,6]);g.lineWidth=3;g.strokeStyle=fit?'#c8f169':'#ff6f59';
+    g.beginPath();g.ellipse(W/2,H/2,W*.24,H*.42,0,0,7);g.stroke();g.setLineDash([]);
+  }
+  if(!s.present||!s.pts||!CONN)return;
   const pt=i=>{const q=s.pts[i]||s.pts[0];return[ox+q.x*vw*k,oy+q.y*vh*k]};
   const seg=(list,color,w)=>{if(!list.length)return;g.strokeStyle=color;g.lineWidth=w;g.beginPath();
     for(const c of list){const A=pt(c.start),B=pt(c.end);g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1])}g.stroke()};
@@ -359,6 +382,37 @@ function drawMesh(s,r){
   g.stroke();g.setLineDash([]);
   g.fillStyle='#ff6f59';for(const i of[1,10,152,234,454]){const[x,y]=pt(i);g.beginPath();g.arc(x,y,2.2,0,7);g.fill()}
 }
+// ---- Face-in-frame check ----
+// Uses the bounding box of the 468 face points. Turning the head keeps the face in frame, so it
+// still counts as looking away (lower attention), not as out of frame.
+let fitOpen=false,outSince=0,okSince=0,faceOuts=0;
+const fitCv=$('fitCv');
+function faceFit(s){
+  if(!s.present||!s.pts)return{ok:false,why:'No face found. Move back in front of the camera.'};
+  let x0=1,x1=0,y0=1,y1=0;
+  for(let i=0;i<468;i++){const q=s.pts[i];if(!q)continue;if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y}
+  const m=.01,L=x0<m,R=x1>1-m,T=y0<m,B=y1>1-m;
+  if((L&&R)||(T&&B))return{ok:false,why:"You're too close. Move back a little."};
+  if(L||R)return{ok:false,why:'Part of your face is cut off at the side. Move towards the centre.'};
+  if(T)return{ok:false,why:'The top of your face is cut off. Move down a little or tilt the screen back.'};
+  if(B)return{ok:false,why:'Your chin is cut off. Move up a little or tilt the screen forward.'};
+  return{ok:true};
+}
+function openFit(){
+  fitOpen=true;faceOuts++;outSince=0;okSince=0;quietPause();exitFs();
+  $('fitMsg').textContent='Looking for your face…';$('fitMsg').className='fitmsg';$('fitModal').hidden=false;
+}
+function updateFit(fit,now){
+  const m=$('fitMsg');
+  if(fit.ok){okSince=okSince||now;m.textContent='Your face fits. Resuming…';m.className='fitmsg ok';if(now-okSince>=1000)closeFit(true)}
+  else{okSince=0;m.textContent=fit.why;m.className='fitmsg'}
+}
+async function closeFit(resume){
+  fitOpen=false;$('fitModal').hidden=true;outSince=0;
+  if(resume&&tracking&&P){try{await P.play()}catch(_){}
+    setTimeout(()=>{if(tracking&&P&&!P.playing()&&!fitOpen)$('face').textContent='Press play on the video to continue'},1500)}
+}
+$('fitEnd').onclick=()=>{closeFit(false);endSession('ended-by-viewer')};
 const setM=(bar,txt,v)=>{const p=Math.round(clamp(v)*100);$(bar).style.width=p+'%';$(txt).textContent=p};
 
 function loop(now){
@@ -370,6 +424,12 @@ function loop(now){
   drawMesh(s,r);
   if(calibrating){if(s.present)calib.push(s);return}
   if(!tracking){lastWall=0;return}
+  // Face out of frame (not the same as looking away): pause and help the viewer re-frame
+  const fit=faceFit(s);
+  if(fitOpen){drawMesh(s,r,fitCv,fit.ok);updateFit(fit,now);lastWall=0;prevGaze=null;return}
+  if(P&&P.playing()&&!modalOpen){
+    if(fit.ok)outSince=0;else if(!outSince)outSince=now;else if(now-outSince>=1000){openFit();return}
+  }else outSince=0;
   const a=attention(s),emo=emotion(s,r);
   $('attBar').style.width=Math.round(a*100)+'%';
   $('attTxt').textContent=Math.round(a*100);
@@ -390,11 +450,12 @@ function loop(now){
 async function start(){
   $('setup').hidden=true;$('report').hidden=true;$('stage').hidden=false;$('retry').hidden=true;
   samples=[];blinks=0;elapsed=0;base=null;tracking=false;
-  pauses=0;leaves=0;endReason='';selfRating=null;pendingLeave=false;hasPlayed=false;pausedSince=0;
+  pauses=0;leaves=0;endReason='';selfRating=null;pendingLeave=false;hasPlayed=false;pausedSince=0;faceOuts=0;outSince=0;
   const ov=$('calib');ov.hidden=false;
   if(!P){
     $('calibMsg').textContent='Loading the video player…';$('count').textContent='';
     try{P=await makePlayer(source)}catch(e){P=null;showErr(e.message);return}
+    const vd=P.data();if(vd&&vd.title&&!source.title){source.title=vd.title;source.channel=source.channel||vd.author||'';source.lookup=false;showMeta()}
   }
   quietPause();P.seek(0);
   $('calibMsg').textContent='Look at the dot with a relaxed, neutral face';
@@ -412,13 +473,12 @@ async function start(){
 }
 $('go').onclick=start;$('retry').onclick=start;$('again').onclick=start;
 $('other').onclick=()=>{if(P)try{P.pause()}catch(_){}tracking=false;$('stage').hidden=true;$('report').hidden=true;$('setup').hidden=false;say('Choose another video, then press Calibrate & start.')};
-vid.onended=finish;
 $('finish').onclick=()=>{if(tracking){quietPause();askLeave('')}};
 
 // ---- Session flow: pause / leave → "end session?" → rating → report ----
 let modalOpen=false,pauses=0,leaves=0,endReason='',selfRating=null,pendingLeave=false,selfPause=false;
 function quietPause(){selfPause=true;try{P&&P.pause()}catch(_){}setTimeout(()=>selfPause=false,900)}
-function exitFs(){try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});if(vid.webkitDisplayingFullscreen)vid.webkitExitFullscreen()}catch(_){}}
+function exitFs(){try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(_){}}
 function ask(title,text,btns,cls){
   return new Promise(res=>{
     modalOpen=true;$('mTitle').textContent=title;$('mText').textContent=text;$('mText').hidden=!text;
@@ -440,7 +500,7 @@ setInterval(()=>{
   try{playing=P.playing();ended=P.ended();paused=P.paused()}catch(_){return}
   if(ended){finish();return}
   if(playing){hasPlayed=true;pausedSince=0;return}
-  if(!hasPlayed||modalOpen||selfPause||!paused){pausedSince=0;return}
+  if(!hasPlayed||modalOpen||fitOpen||selfPause||!paused){pausedSince=0;return}
   if(!pausedSince){pausedSince=performance.now();return}
   if(performance.now()-pausedSince>=350){pausedSince=0;pauses++;askLeave('You paused the video.')}
 },200);
@@ -482,7 +542,7 @@ function render(){
   for(const r of rows)r.eng=r.a*((1-w)+w*r.x);
   const rated=selfRating!=null?`<div><span class="small">Viewer's rating</span><b>${selfRating} / 5</b></div>`:'';
   if(rows.length<3){$('score').textContent='–';$('verdict').textContent='Not enough watching to score';$('summary').textContent='Watch at least a few seconds with your face in view.';$('stats').innerHTML=rated;$('match').hidden=true;$('peaks').innerHTML=$('dips').innerHTML=$('emos').innerHTML='';
-    result={video:videoName,endReason,selfRating,pauses,leftVideo:leaves,score:null,perSecond:[]};draw();return}
+    result={contentId:source.id,contentTitle:source.title||null,channel:source.channel||null,endReason,selfRating,pauses,leftVideo:leaves,faceOutOfFrame:faceOuts,score:null,perSecond:[]};draw();return}
   const mean=f=>rows.reduce((s,r)=>s+f(r),0)/rows.length;
   const score=Math.round(mean(r=>r.eng)*100),att=Math.round(mean(r=>r.a)*100);
   let away=0,run=0;for(const r of rows){if(r.a<.35)run++;else{if(run>=2)away++;run=0}}if(run>=2)away++;
@@ -493,7 +553,7 @@ function render(){
   const verdict=score>=70?'Gripping':score>=50?'Engaging':score>=30?'Watched, but little reaction':'Lost the viewer';
   $('score').textContent=score;$('verdict').textContent=verdict;
   const wp=Math.round(w*100);
-  $('summary').textContent=`Engagement score out of 100 for ${videoName.split('/').pop()}. A second only scores fully when the viewer is watching and reacting (smile, surprise, tension or active eye movement). A blank face while watching scores ${100-wp}.`;
+  $('summary').textContent=`Engagement score out of 100 for ${contentLabel()}. A second only scores fully when the viewer is watching and reacting (smile, surprise, tension or active eye movement). A blank face while watching scores ${100-wp}.`;
   const blank=Math.round(rows.filter(r=>r.a>=.5&&r.x<.1).length/rows.length*100);
   const reactive=Math.round(rows.filter(r=>r.act>=.3).length/rows.length*100);
   const cam5=Math.round((1+score/25)*10)/10;
@@ -502,7 +562,7 @@ function render(){
   if(selfRating!=null)$('match').textContent=Math.abs(gap)<=.75
     ?`The viewer's rating (${selfRating}/5) matches the camera reading (${cam5}/5).`
     :`The viewer rated it ${selfRating}/5, while the camera read ${cam5}/5. They ${gap>0?'said it was more engaging than they looked':'looked more engaged than they said'}.`;
-  $('stats').innerHTML=rated+`<div><span class="small">Camera score (1–5)</span><b>${cam5} / 5</b></div>`+[['Attention',att+'%'],['Time reacting',reactive+'%'],['Time blank-faced',blank+'%'],['Looked away',away+(away===1?' time':' times')],['Runtime watched',cover+'%'],['Blink rate',bpm==null?'–':bpm+'/min']].map(([l,v])=>`<div><span class="small">${l}</span><b>${v}</b></div>`).join('');
+  $('stats').innerHTML=rated+`<div><span class="small">Camera score (1–5)</span><b>${cam5} / 5</b></div>`+[['Attention',att+'%'],['Time reacting',reactive+'%'],['Time blank-faced',blank+'%'],['Looked away',away+(away===1?' time':' times')],['Face out of frame',faceOuts+(faceOuts===1?' time':' times')],['Runtime watched',cover+'%'],['Blink rate',bpm==null?'–':bpm+'/min']].map(([l,v])=>`<div><span class="small">${l}</span><b>${v}</b></div>`).join('');
   // 5-second windows for peaks and dips
   const W=Math.min(5,rows.length),win=[];
   for(let i=0;i+W<=rows.length;i++){let s=0;for(let j=i;j<i+W;j++)s+=rows[j].eng;win.push({t:rows[i].t,v:s/W})}
@@ -513,7 +573,7 @@ function render(){
   const total=samples.length||1,names={joy:'Smiling',surprise:'Surprised',concern:'Tense',neutral:'Neutral',away:'No face'};
   $('emos').innerHTML=Object.keys(names).map(k=>{const p=Math.round((emo[k]||0)/total*100);return`<div class="bar"><span>${names[k]}</span><div class="meter"><i style="width:${p}%;background:${k==='away'?'var(--drop)':k==='neutral'?'#5b6578':'var(--pulse)'}"></i></div><span>${p}%</span></div>`}).join('');
   const f3=v=>+v.toFixed(3);
-  result={video:videoName,endReason,selfRating,cameraScore1to5:cam5,ratingMinusCamera:gap,score,verdict,reactionWeight:w,
+  result={contentId:source.id,contentTitle:source.title||null,channel:source.channel||null,faceOutOfFrame:faceOuts,endReason,selfRating,cameraScore1to5:cam5,ratingMinusCamera:gap,score,verdict,reactionWeight:w,
     attentionPct:att,reactingPct:reactive,blankFacePct:blank,lookAways:away,pauses,leftVideo:leaves,
     runtimeWatchedPct:cover,blinksPerMin:bpm,reactions:emo,
     perSecond:rows.map(r=>({t:r.t,attention:f3(r.a),smile:f3(r.sm),surprise:f3(r.su),tension:f3(r.fr),eyeMovement:f3(r.E),reaction:f3(r.x),engagement:f3(r.eng)}))};

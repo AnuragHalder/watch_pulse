@@ -11,6 +11,7 @@ Everything runs in the browser. Camera frames never leave the device; only the s
 - **Attention:** head angle and eye gaze compared with the calibration. Looking away, no face in view or switching tabs counts as 0.
 - **Reaction:** smile, surprise and tension measured above the viewer's own neutral face, plus fast eye movement. Each second takes its peak reaction, which also lifts the 3 seconds around it.
 - **Engagement per second:** `attention × (35% + 65% × reaction)`. A blank face while watching scores 35. The 65% reaction weight can be adjusted in the report.
+- **Face framing:** if the face goes out of the camera frame (partly or fully) for more than a second, the video pauses and a popup shows the live camera view with a guide oval. Playback resumes once the whole face fits again. Turning the head while staying in frame is *not* out of frame: it counts as looking away (lower attention).
 - **Session flow:** pausing or leaving asks "Do you want to leave or end this session?". On Yes, or when the video ends, the viewer rates engagement from 1 to 5.
 
 ## Report
@@ -19,13 +20,19 @@ Everything runs in the browser. Camera frames never leave the device; only the s
 - Attention, time reacting, time blank-faced, look-aways, share of the runtime watched, blink rate
 - Engagement and expressions timelines (hover for values, click to jump the video to that moment)
 - Peak moments and drop-offs, mix of reactions
-- JSON export with per-second attention, smile, surprise, tension, eye movement and engagement
+- JSON export with the content ID and title, and per-second attention, smile, surprise, tension, eye movement and engagement
 
-## Video sources
+## Content
 
-- Local video files
-- Direct `.mp4` / `.webm` links
-- YouTube and Vimeo links (the owner must allow embedding)
+YouTube only. The **YouTube video ID** (the 11 characters after `watch?v=`) is the content ID, so every viewing of the same video is recorded under the same ID. The app looks up the video's title and channel so the ID can be matched to the video, and both are included in the report and the JSON export.
+
+Paste a link or ID, or open the app with the ID in the address, so participants don't have to choose:
+
+```
+https://<username>.github.io/watch_pulse/?content=dQw4w9WgXcQ
+```
+
+The video's owner must allow embedding on other sites.
 
 ## Running it
 
