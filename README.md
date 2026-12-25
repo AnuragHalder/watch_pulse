@@ -46,6 +46,10 @@ Uploads are queued on the device and retried automatically if the connection dro
 
 Files: [`supabase/schema.sql`](supabase/schema.sql) (tables, security rules, views) and [`config.js`](config.js) (project URL and public key). Leave `config.js` empty to run without a database.
 
+## Trailer dashboard
+
+[`dashboard.html`](dashboard.html) is for researchers only (Google sign-in plus the `researchers` table). It ranks trailers by engagement score with 95% margins, opening and ending strength, completion and self-rating. It also shows each trailer's audience curve, best and weakest moments and audience-group breakdown, compares up to 3 trailers, and reports data health. Open it with `?demo=1` to preview with sample data.
+
 ## Running it
 
 The camera and YouTube need the page to be served from `https://` or `localhost`, not opened as a file.

@@ -337,6 +337,24 @@ from public.scored_sessions ss
 join public.session_seconds x on x.session_id = ss.id
 group by ss.content_id, ss.age_band, ss.gender, x.t;
 
+-- Dashboard building block: per-second sums for every content × study × age band × gender cell.
+-- Sums (not averages) so the dashboard can combine any filter selection exactly.
+create or replace view public.curve_cells with (security_invoker = on) as
+select ss.content_id, ss.study_id, ss.age_band, ss.gender, x.t,
+       count(*)                                                        as n,
+       sum(coalesce(x.engagement,0))                                   as s_eng,
+       sum(coalesce(x.engagement,0)^2)                                 as s_eng2,
+       sum(x.attention)                                                as s_att,
+       sum((coalesce(x.reaction,0) >= st.reacting_threshold)::int)     as n_react,
+       sum(x.smile)                                                    as s_smile,
+       sum(x.surprise)                                                 as s_surprise,
+       sum(x.tension)                                                  as s_tension,
+       sum(x.eye_movement)                                             as s_eye
+from public.scored_sessions ss
+join public.session_seconds x on x.session_id = ss.id
+cross join public.settings st
+group by ss.content_id, ss.study_id, ss.age_band, ss.gender, x.t;
+
 grant select on public.session_summary, public.scored_sessions, public.content_scores,
-               public.content_scores_by_segment, public.content_curve, public.content_curve_by_segment
+               public.content_scores_by_segment, public.content_curve, public.content_curve_by_segment, public.curve_cells
   to authenticated;

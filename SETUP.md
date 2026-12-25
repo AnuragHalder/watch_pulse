@@ -115,6 +115,21 @@ update public.studies set status = 'closed' where id = 'S01';
 update public.contents set active = false where id = '<YouTubeVideoID>';
 ```
 
+## The trailer dashboard
+
+Open **`https://anuraghalder.github.io/watch_pulse/dashboard.html`** and sign in with your researcher account (Part F). Participants who open it see only a message saying they don't have access.
+
+**If you ran `schema.sql` before 25 Dec 2026**, run it again once in the SQL Editor. It adds the `curve_cells` view the dashboard needs, and keeps all your data.
+
+To see the layout before you have real data, use **`…/dashboard.html?demo=1`**. It shows sample data under a clear banner.
+
+What it shows:
+- **Leaderboard:** each trailer's score out of 100 with its 95% margin of error, first-10-second and last-10-second engagement, the share of viewers who finished it, viewers' own 1–5 rating, and a verdict compared with the average. Trailers with fewer than 8 valid viewers show "Needs more viewers" instead of a rank.
+- **Selected trailer:** the audience curve (mean engagement, the spread across viewers, and attention), best and weakest 5-second moments with "watch this moment" links, opening vs. ending, score by age band and gender, and what viewers did (smiling, surprised, tense) over time.
+- **Compare:** up to 3 trailers overlaid by share of running time.
+- **Data health:** sessions started, finished and valid, and why the rest weren't counted.
+- **Filters:** study, age bands and gender, applied to everything. **Download CSV** exports the leaderboard.
+
 ## Reading the results (SQL Editor or Table Editor)
 
 | View | What it gives you |
