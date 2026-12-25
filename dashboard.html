@@ -26,6 +26,12 @@ h1{font-size:clamp(28px,4.5vw,40px);font-weight:800}
 .brandbar .home svg{width:28px;height:auto}
 .brandbar .by{font-size:14px;color:var(--mute);text-decoration:none;padding-top:2px}
 .brandbar a:hover{text-decoration:underline;text-underline-offset:3px}
+/* Logo: a bright pulse runs along the line left to right twice when the page opens, then the line lights up and stays */
+.logo .pulse{animation:wp-settle 2.45s ease-out both}
+.logo .runner{stroke-dasharray:34 100;stroke-dashoffset:34;animation:wp-run 1.1s cubic-bezier(.45,0,.25,1) .25s 2 both}
+@keyframes wp-run{from{stroke-dashoffset:34}to{stroke-dashoffset:-100}}
+@keyframes wp-settle{0%,90%{opacity:.22}100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.logo .pulse,.logo .runner{animation:none}.logo .runner{display:none}}
 h2{font-size:22px;font-weight:600}
 h3{font-size:17px;font-weight:600}
 a{color:var(--s1)}
@@ -132,7 +138,7 @@ pre{background:#0f1218;border:1px solid var(--line);border-radius:10px;padding:1
 <body>
 <div class="wrap">
   <div class="brandbar">
-    <a class="home" href="./" title="Open the Watch Pulse app"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M3 24C9.5 13.5 16.5 9 24 9s14.5 4.5 21 15c-6.5 10.5-13.5 15-21 15S9.5 34.5 3 24Z" fill="none" stroke="#c8f169" stroke-width="3.2" stroke-linejoin="round"/><path d="M9 24h8.5l3-8 5.5 16 3.5-11 2 3H39" fill="none" stroke="#c8f169" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Watch Pulse</span></a>
+    <a class="home" href="./" title="Open the Watch Pulse app"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M3 24C9.5 13.5 16.5 9 24 9s14.5 4.5 21 15c-6.5 10.5-13.5 15-21 15S9.5 34.5 3 24Z" fill="none" stroke="#c8f169" stroke-width="3.2" stroke-linejoin="round"/><path class="pulse" d="M9 24h8.5l3-8 5.5 16 3.5-11 2 3H39" fill="none" stroke="#c8f169" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path class="runner" pathLength="100" d="M9 24h8.5l3-8 5.5 16 3.5-11 2 3H39" fill="none" stroke="#c8f169" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Watch Pulse</span></a>
     <a class="by" href="https://github.com/AnuragHalder" target="_blank" rel="noopener">by Anurag Halder</a>
   </div>
   <div class="top">
