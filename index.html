@@ -30,7 +30,14 @@ h1{font-size:clamp(30px,6vw,46px);font-weight:800}
 .logo .runner{stroke-dasharray:34 100;stroke-dashoffset:34;animation:wp-run 1.1s cubic-bezier(.45,0,.25,1) .25s 2 both}
 @keyframes wp-run{from{stroke-dashoffset:34}to{stroke-dashoffset:-100}}
 @keyframes wp-settle{0%,90%{opacity:.22}100%{opacity:1}}
-@media (prefers-reduced-motion:reduce){.logo .pulse,.logo .runner{animation:none}.logo .runner{display:none}}
+/* The word "Pulse" beats once per pass of the logo's pulse, peaking as it crosses the spike */
+.pw{display:inline-block;transform-origin:50% 60%;animation:wp-beat 1.1s cubic-bezier(.3,0,.3,1) .25s 2 both}
+@keyframes wp-beat{
+  0%,17%{transform:scale(1);color:var(--ink);text-shadow:none}
+  46%{transform:scale(1.06);color:var(--pulse);text-shadow:0 0 18px rgba(200,241,105,.55)}
+  75%{transform:scale(.99);color:var(--ink);text-shadow:none}
+  92%,100%{transform:scale(1);color:var(--ink);text-shadow:none}}
+@media (prefers-reduced-motion:reduce){.logo .pulse,.logo .runner,.pw{animation:none}.logo .runner{display:none}}
 h2{font-size:22px;font-weight:600;margin-bottom:12px}
 .wrap{max-width:980px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
 .lede{color:var(--mute);max-width:62ch;margin:10px 0 0}
@@ -138,7 +145,7 @@ ul.moments button{min-height:36px;padding:0 12px;font-size:14px}
 <div class="wrap">
   <header class="brand">
     <svg class="logo" viewBox="0 0 48 48" role="img" aria-label="Watch Pulse logo"><path d="M3 24C9.5 13.5 16.5 9 24 9s14.5 4.5 21 15c-6.5 10.5-13.5 15-21 15S9.5 34.5 3 24Z" fill="none" stroke="#c8f169" stroke-width="3.2" stroke-linejoin="round"/><path class="pulse" d="M9 24h8.5l3-8 5.5 16 3.5-11 2 3H39" fill="none" stroke="#c8f169" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path class="runner" pathLength="100" d="M9 24h8.5l3-8 5.5 16 3.5-11 2 3H39" fill="none" stroke="#c8f169" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <h1>Watch Pulse</h1>
+    <h1>Watch <span class="pw">Pulse</span></h1>
     <a class="by" href="https://github.com/AnuragHalder" target="_blank" rel="noopener">by Anurag Halder</a>
   </header>
   <p class="lede">Watch any video while your front camera tracks where you look and how you react. At the end you get an engagement score and a second-by-second timeline. Everything runs on your device, and no camera frames leave it.</p>
