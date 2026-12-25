@@ -126,9 +126,9 @@ To see the layout before you have real data, use **`…/dashboard.html?demo=1`**
 What it shows:
 - **Leaderboard:** each trailer's score out of 100 with its 95% margin of error, first-10-second and last-10-second engagement, the share of viewers who finished it, viewers' own 1–5 rating, and a verdict compared with the average. Trailers with fewer than 8 valid viewers show "Needs more viewers" instead of a rank.
 - **Selected trailer:** the audience curve (mean engagement, the spread across viewers, and attention), best and weakest 5-second moments with "watch this moment" links, opening vs. ending, score by age band and gender, and what viewers did (smiling, surprised, tense) over time.
-- **Compare:** up to 3 trailers overlaid by share of running time.
+- **Compare:** the trailers chosen in the **Trailers** filter (up to 8 lines, top scores first), overlaid by share of running time. Each trailer keeps its colour as you add or remove others.
 - **Data health:** sessions started, finished and valid, and why the rest weren't counted.
-- **Filters:** study, age bands and gender, applied to everything. **Download CSV** exports the leaderboard.
+- **Filters:** **Trailers** (search, Select all, Clear, Top 3), study, age bands and gender, applied to everything. The trailer selection is saved in the page address, so you can bookmark a comparison or share it with another researcher. **Download CSV** exports the leaderboard.
 
 ## Reading the results (SQL Editor or Table Editor)
 

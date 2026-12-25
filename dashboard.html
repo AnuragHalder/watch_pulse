@@ -14,7 +14,7 @@
    COLOUR and TYPE: the app's near-black room, lime for score, validated hues for series; Inter Tight + Inter.
    LAYOUT: finding → figures → leaderboard → selected trailer → comparison → data health. */
 :root{color-scheme:dark;--bg:#0c0e12;--panel:#151922;--line:#262c38;--ink:#eef0f4;--mute:#9aa3b2;--pulse:#c8f169;--good:#0aac23;--bad:#eb6263;--warn:#d28e05;
-  --s1:#338ced;--s2:#e76624;--s3:#00a888;--smile:#e24d8b;--surprise:#9887ef;--tension:#d28e05}
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--smile:#e24d8b;--surprise:#9887ef;--tension:#d28e05}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -39,6 +39,24 @@ select{font:15px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:1
 .chip input{position:absolute;opacity:0;width:1px;height:1px}
 .chip span{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);font-size:14px;cursor:pointer;user-select:none}
 .chip input:checked+span{border-color:var(--pulse);background:#1f2a12}
+.pick{position:relative}
+.pick summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#0f1218;font-size:15px}
+.pick summary::-webkit-details-marker{display:none}
+.pick summary::after{content:"▾";color:var(--mute)}
+.pick[open] summary{border-color:var(--pulse)}
+.pick summary b{font-weight:600}
+.pick .panel{position:absolute;z-index:10;top:calc(100% + 6px);left:0;width:min(420px,calc(100vw - 32px));max-height:min(440px,70vh);display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.pick .ph{padding:12px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.pick input[type=search]{font:16px Inter,sans-serif;min-height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#0f1218;color:var(--ink);width:100%}
+.pick .pa{display:flex;gap:8px;flex-wrap:wrap}
+.pick .pa button{min-height:36px;font-size:14px;padding:0 12px}
+.pick .pl{overflow-y:auto;padding:6px}
+.pick .pl label{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px;border-radius:8px;cursor:pointer;font-size:14px;line-height:1.3}
+.pick .pl label:hover{background:#1a1f2a}
+.pick .pl input{width:18px;height:18px;accent-color:var(--pulse)}
+.pick .pl .sc{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px}
+.pick .pl .id{display:block;font-size:12px;color:var(--mute);font-family:ui-monospace,monospace}
+.cmpnote{margin-top:8px}
 .banner{margin-top:14px;padding:10px 14px;border-radius:12px;background:#2a2410;border:1px solid #5a4a12;font-size:14px}
 .finding{font-family:"Inter Tight",Inter,sans-serif;font-size:clamp(22px,3.2vw,30px);font-weight:600;line-height:1.2;text-wrap:balance}
 .finding b{color:var(--pulse);font-weight:800}
@@ -73,8 +91,6 @@ table{border-collapse:collapse;width:100%}
 .area{position:absolute;left:0;right:44px;top:0;bottom:0}
 .tag{display:inline-flex;align-items:flex-start;gap:6px;font-size:13px;font-weight:600;max-width:130px;line-height:1.3}
 .tag i{width:10px;height:10px;border-radius:50%;display:inline-block}
-.cmp{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-10px -6px}
-.cmp input{width:18px;height:18px;accent-color:var(--pulse)}
 .grid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;margin-top:16px}
 @media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
 .fig{position:relative;height:300px;margin-top:10px;touch-action:pan-y}
@@ -129,6 +145,16 @@ pre{background:#0f1218;border:1px solid var(--line);border-radius:10px;padding:1
 
   <main id="main" hidden>
     <div class="filters" role="group" aria-label="Filters">
+      <details class="pick" id="fPick">
+        <summary><span class="lab" style="margin:0">Trailers</span><b id="pickLab">All</b></summary>
+        <div class="panel" role="group" aria-label="Choose trailers">
+          <div class="ph">
+            <input type="search" id="pickQ" placeholder="Search by title or video ID" aria-label="Search trailers">
+            <div class="pa"><button type="button" id="pickAll">Select all</button><button type="button" id="pickNone">Clear</button><button type="button" id="pickTop">Top 3</button></div>
+          </div>
+          <div class="pl" id="pickList"></div>
+        </div>
+      </details>
       <label class="grp"><span class="lab">Study</span><select id="fStudy"><option value="">All studies</option></select></label>
       <div class="grp" id="fAge"><span class="lab">Age</span></div>
       <div class="grp" id="fGender"><span class="lab">Gender</span></div>
@@ -143,7 +169,7 @@ pre{background:#0f1218;border:1px solid var(--line);border-radius:10px;padding:1
 
     <section class="card">
       <div class="top"><h2>Leaderboard</h2><button id="csv">Download CSV</button></div>
-      <p class="small">Score is engagement out of 100: attention, multiplied by visible reaction. The white bracket is the 95% margin of error, and the dashed line is the average across all trailers shown. Trailers whose brackets overlap can't be told apart yet. Select a row to see that trailer's detail, and tick up to 3 to compare.</p>
+      <p class="small">Score is engagement out of 100: attention, multiplied by visible reaction. The white bracket is the 95% margin of error, and the dashed line is the average across all trailers shown. Trailers whose brackets overlap can't be told apart yet. Select a row to see that trailer's detail. To compare specific trailers, choose them in the <b>Trailers</b> filter at the top.</p>
       <div class="scroll"><table class="lb" id="lb"><thead></thead><tbody></tbody></table></div>
       <div class="empty" id="lbEmpty" hidden></div>
     </section>
@@ -173,9 +199,10 @@ pre{background:#0f1218;border:1px solid var(--line);border-radius:10px;padding:1
 
     <section class="card" id="compare" hidden>
       <h2>Compare trailers</h2>
-      <p class="small">Engagement through each trailer, shown by share of its running time so trailers of different lengths line up.</p>
+      <p class="small">Engagement through each trailer, shown by share of its running time so trailers of different lengths line up. Choose which trailers appear with the <b>Trailers</b> filter.</p>
       <div class="legend" id="cmpLegend"></div>
       <div class="fig" id="cmpFig"></div>
+      <p class="small cmpnote" id="cmpNote"></p>
     </section>
 
     <section class="card">
@@ -200,10 +227,11 @@ const SUPABASE_JS='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/di
 const AGES=['18-21','22-30','31-40','41-50','51-60','61+'];
 const AGE_LABEL={'61+':'61+'};const ageLab=a=>AGE_LABEL[a]||a.replace('-','–');
 const GENDERS={male:'Male',female:'Female',non_binary_other:'Non-binary / other',prefer_not_to_say:'Prefer not to say'};
-const SERIES=['var(--s1)','var(--s2)','var(--s3)'];
+const SERIES=['--s1','--s2','--s3','--s4','--s5','--s6','--s7','--s8'];
+const CMP_MAX=SERIES.length;
 let sb=null,D=null,demo=false,sel=null,sortKey='score',sortDir=-1;
-const cmp=[];                          // compared content ids, in the order they were added
-const cmpColor=new Map();              // content id -> series slot, kept while it stays compared
+let pick=null;                         // null = all trailers, otherwise a Set of content ids
+const cmpColor=new Map();              // content id -> series slot, kept while it stays in the comparison
 
 // ---------------- Data ----------------
 // Pages of 1000 rows, sorted on a unique key so no row is skipped or repeated between pages
@@ -295,13 +323,13 @@ function smooth(curve,keys,w=5){const h=w>>1;return curve.map((p,i)=>{const o={.
 function window5(curve,from,best){let pick=null;for(const p of curve){if(p.t<from)continue;const v=span(curve,p.t,p.t+5);if(!isFinite(v))continue;if(!pick||(best?v>pick.v:v<pick.v))pick={t:p.t,v}}return pick}
 
 function compute(){
-  const f={study:$('fStudy').value,ages:checked('age'),genders:checked('gender')};
+  const f={study:$('fStudy').value,ages:checked('age'),genders:checked('gender'),pick};
   const S=D.sessions.filter(r=>passes(r,f));
   const minN=D.settings.min_viewers_final||8;
-  const byC=new Map(D.contents.map(c=>[c.id,{c,first:[],scored:[],all:[]}]));
+  const byC=new Map(D.contents.filter(c=>!pick||pick.has(c.id)).map(c=>[c.id,{c,first:[],scored:[],all:[]}]));
   for(const s of S){const o=byC.get(s.content_id);if(!o)continue;o.all.push(s);if(s.view_number===1){o.first.push(s);if(s.is_valid&&s.score!=null)o.scored.push(s)}}
   const cellsBy=new Map();
-  for(const c of D.cells){if(!passes(c,f))continue;let m=cellsBy.get(c.content_id);if(!m){m=new Map();cellsBy.set(c.content_id,m)}
+  for(const c of D.cells){if(!byC.has(c.content_id)||!passes(c,f))continue;let m=cellsBy.get(c.content_id);if(!m){m=new Map();cellsBy.set(c.content_id,m)}
     let o=m.get(c.t);if(!o){o={t:c.t,n:0,s_eng:0,s_eng2:0,s_att:0,n_react:0,s_smile:0,s_surprise:0,s_tension:0};m.set(c.t,o)}
     for(const k of['n','s_eng','s_eng2','s_att','n_react','s_smile','s_surprise','s_tension'])o[k]+=+c[k]||0}
   const allScores=[].concat(...[...byC.values()].map(o=>o.scored.map(s=>+s.score)));
@@ -340,7 +368,10 @@ function render(){
   const{rows,avg,minN}=M;
   const ranked=rows.filter(r=>!r.provisional&&isFinite(r.score)).sort((a,b)=>b.score-a.score);
   // finding
-  if(!rows.length){
+  if(pick&&!pick.size){
+    $('finding').textContent='No trailers selected.';
+    $('findingSub').textContent='Choose one or more trailers in the Trailers filter, or press Select all.';
+  }else if(!rows.length){
     $('finding').textContent='No viewings match these filters yet.';
     $('findingSub').textContent=D.sessions.length?'Widen the filters, or check back after more people have watched.':'Results appear here once participants have watched and finished a trailer.';
   }else if(!ranked.length){
@@ -376,8 +407,7 @@ const COLS=[
   {k:'ending',l:'Last 10 s',num:true,sort:true,tip:'Engagement in the final 10 seconds'},
   {k:'completion',l:'Finished',num:true,sort:true,tip:'Share of first viewings watched to the end'},
   {k:'rating',l:'Rating',num:true,sort:true,tip:'Viewers’ own 1–5 rating'},
-  {k:'verdict',l:'Verdict'},
-  {k:'cmp',l:'Compare'}];
+  {k:'verdict',l:'Verdict'}];
 function renderTable(){
   const{rows,avg}=M;
   $('lb').tHead.innerHTML='<tr>'+COLS.map(c=>`<th class="${c.num?'num':''}" ${c.tip?`title="${esc(c.tip)}"`:''} ${c.sort?`aria-sort="${sortKey===c.k?(sortDir<0?'descending':'ascending'):'none'}"`:''}>${c.sort?`<button data-k="${c.k}">${c.l}${sortKey===c.k?(sortDir<0?' ↓':' ↑'):''}</button>`:c.l}</th>`).join('')+'</tr>';
@@ -393,7 +423,6 @@ function renderTable(){
       <div class="fill" style="width:${w(r.score)}%;${r.provisional?'opacity:.45':''}"></div>
       ${isFinite(r.ci)?`<div class="ci" style="left:${w(r.score-r.ci)}%;width:${w(r.score+r.ci)-w(r.score-r.ci)}%"></div>`:''}
       ${isFinite(avg)?`<div class="avg" style="left:${w(avg)}%"></div>`:''}</div><span class="v">${r0(r.score)}</span></div>`:'<span class="small">no valid viewings</span>';
-    const on=cmp.includes(r.id);
     return`<tr data-id="${esc(r.id)}" class="${r.id===sel?'sel':''}" aria-selected="${r.id===sel}">
       <td class="num">${R}</td>
       <td><div class="tt"><img alt="" loading="lazy" src="https://i.ytimg.com/vi/${esc(r.id)}/mqdefault.jpg" onerror="this.style.visibility='hidden'"><div><div class="t">${esc(r.title)}</div><div class="id">${esc(r.id)}</div></div></div></td>
@@ -402,23 +431,13 @@ function renderTable(){
       <td class="num">${r0(r.hook)}</td><td class="num">${r0(r.ending)}</td>
       <td class="num">${isFinite(r.completion)?r0(r.completion)+'%':'–'}</td>
       <td class="num">${r1(r.rating)}</td>
-      <td><span class="tag" style="color:${VCOL[r.verdict.k]}"><span aria-hidden="true">${VICON[r.verdict.k]}</span><span style="color:var(--ink)">${esc(r.verdict.l)}</span></span></td>
-      <td><label class="cmp" title="Compare"><input type="checkbox" data-cmp="${esc(r.id)}" ${on?'checked':''} ${!on&&cmp.length>=3?'disabled':''} aria-label="Compare ${esc(r.title)}"></label></td></tr>`}).join('');
+      <td><span class="tag" style="color:${VCOL[r.verdict.k]}"><span aria-hidden="true">${VICON[r.verdict.k]}</span><span style="color:var(--ink)">${esc(r.verdict.l)}</span></span></td></tr>`}).join('');
 }
 $('lb').addEventListener('click',e=>{
   const b=e.target.closest('th button');
   if(b){const k=b.dataset.k;if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=-1}renderTable();return}
-  const c=e.target.closest('input[data-cmp]');
-  if(c){toggleCmp(c.dataset.cmp,c.checked);return}
-  if(e.target.closest('.cmp'))return;
   const tr=e.target.closest('tbody tr');if(tr){sel=tr.dataset.id;renderTable();renderDetail();$('detail').scrollIntoView({behavior:'smooth',block:'start'})}
 });
-function toggleCmp(id,on){
-  const i=cmp.indexOf(id);
-  if(on&&i<0&&cmp.length<3){cmp.push(id);const used=new Set(cmpColor.values());cmpColor.set(id,[0,1,2].find(s=>!used.has(s)))}
-  if(!on&&i>=0){cmp.splice(i,1);cmpColor.delete(id)}
-  if(M){renderTable();renderCompare()}
-}
 
 // ---- SVG line chart with crosshair + tooltip ----
 function lineChart(box,{series,xMax,xFmt,band,markers,yMax=100,tip}){
@@ -498,13 +517,21 @@ function renderDetail(){
 }
 
 function renderCompare(){
-  const list=cmp.map(id=>M.rows.find(r=>r.id===id)).filter(Boolean);
-  $('compare').hidden=list.length<2;
-  if(list.length<2)return;
-  $('cmpLegend').innerHTML=list.map(r=>`<span><i style="background:${SERIES[cmpColor.get(r.id)]}"></i>${esc(r.title)}</span>`).join('');
+  // Trailers in the Trailers filter (all when none chosen) that have a curve; best scores first, capped at CMP_MAX lines
+  const avail=M.rows.filter(r=>r.curve.length).sort((a,b)=>(a.provisional-b.provisional)||((b.score||0)-(a.score||0)));
+  const list=avail.slice(0,CMP_MAX);
+  // colour follows the trailer: keep slots for survivors, give new ones the lowest free slot
+  for(const id of[...cmpColor.keys()])if(!list.find(r=>r.id===id))cmpColor.delete(id);
+  for(const r of list)if(!cmpColor.has(r.id)){const used=new Set(cmpColor.values());cmpColor.set(r.id,[...SERIES.keys()].find(s=>!used.has(s)))}
+  $('compare').hidden=false;
+  if(list.length<2){$('cmpLegend').innerHTML='';$('cmpFig').innerHTML='';$('cmpFig').style.height='0';cmpDraw=null;
+    $('cmpNote').textContent=list.length?'Choose at least 2 trailers in the Trailers filter to compare them.':'No trailer in this selection has valid viewings yet.';return}
+  $('cmpFig').style.height='';
+  $('cmpNote').textContent=avail.length>CMP_MAX?`Showing the top ${CMP_MAX} of ${avail.length} trailers. Choose up to ${CMP_MAX} in the Trailers filter to compare others.`:'';
+  $('cmpLegend').innerHTML=list.map(r=>`<span><i style="background:var(${SERIES[cmpColor.get(r.id)]})"></i>${esc(r.title)}</span>`).join('');
   // resample each curve onto 0..100% in 2% steps
   const res=r=>{const out=[];for(let pc=0;pc<=100;pc+=2){const t0=pc/100*r.dur,v=span(r.curve,t0-r.dur*.01,t0+r.dur*.01+1);if(isFinite(v))out.push({x:pc,y:v*100})}return out};
-  const S=list.map(r=>({name:r.title,label:r.title,color:getComputedStyle(document.documentElement).getPropertyValue(SERIES[cmpColor.get(r.id)].slice(4,-1)).trim(),pts:res(r)}));
+  const S=list.map(r=>({name:r.title,label:r.title,color:getComputedStyle(document.documentElement).getPropertyValue(SERIES[cmpColor.get(r.id)]).trim(),pts:res(r)}));
   const draw=()=>lineChart($('cmpFig'),{xMax:100,xFmt:x=>Math.round(x)+'%',series:S,
     tip:x=>`<b>${Math.round(x)}% through</b>`+tipRows(S.map(s=>{const q=s.pts.find(q=>q.x===x);return[s.name,s.color,q?r0(q.y):'–']}))});
   draw();ro.unobserve($('cmpFig'));cmpDraw=draw;ro.observe($('cmpFig'));
@@ -540,20 +567,61 @@ let curDraw=[],cmpDraw=null;
 const ro=new ResizeObserver(es=>{for(const e of es){if(e.target.id==='cmpFig'){cmpDraw&&cmpDraw()}else{curDraw.forEach(f=>f())}}});
 for(const el of document.querySelectorAll('#fStudy,#fAge input,#fGender input'))el.addEventListener('change',()=>D&&render());
 
+// ---------------- Trailers filter ----------------
+{const q=new URLSearchParams(location.search).get('trailers');if(q)pick=new Set(q.split(',').filter(Boolean))}
+function scoresById(){
+  const m=new Map();
+  for(const s of D.sessions)if(s.view_number===1&&s.is_valid&&s.score!=null){const o=m.get(s.content_id)||{t:0,n:0};o.t+=+s.score;o.n++;m.set(s.content_id,o)}
+  return m;
+}
+function setupPick(){
+  const ids=new Set(D.contents.map(c=>c.id));
+  // drop trailers that no longer exist; if a saved selection had only those, fall back to all (an empty selection the user chose stays empty)
+  if(pick&&pick.size){for(const id of[...pick])if(!ids.has(id))pick.delete(id);if(!pick.size)pick=null}
+  const sc=scoresById(),q=$('pickQ').value.trim().toLowerCase();
+  const list=[...D.contents].sort((a,b)=>String(a.title||a.id).localeCompare(String(b.title||b.id)));
+  $('pickList').innerHTML=list.filter(c=>!q||String(c.title||'').toLowerCase().includes(q)||c.id.toLowerCase().includes(q)).map(c=>{
+    const o=sc.get(c.id);
+    return`<label><input type="checkbox" value="${esc(c.id)}" ${!pick||pick.has(c.id)?'checked':''}><span>${esc(c.title||c.id)}<span class="id">${esc(c.id)}${c.active===false?' · retired':''}</span></span><span class="sc">${o?Math.round(o.t/o.n)+' · n='+o.n:'no data'}</span></label>`}).join('')||'<p class="small" style="padding:8px">No trailers match.</p>';
+  pickLabel();
+}
+function pickLabel(){
+  const n=D?D.contents.length:0;
+  $('pickLab').textContent=!pick?'All'+(n?` (${n})`:''):pick.size===1?(D.contents.find(c=>pick.has(c.id))||{}).title||'1 selected':`${pick.size} selected`;
+  const u=new URL(location.href);
+  if(pick)u.searchParams.set('trailers',[...pick].join(','));else u.searchParams.delete('trailers');
+  history.replaceState(null,'',u);
+}
+function applyPick(){pickLabel();if(D){sel=null;render()}}
+$('pickList').addEventListener('change',e=>{
+  const i=e.target.closest('input');if(!i)return;
+  if(!pick)pick=new Set(D.contents.map(c=>c.id));
+  i.checked?pick.add(i.value):pick.delete(i.value);
+  if(pick.size===D.contents.length)pick=null;
+  applyPick();
+});
+$('pickAll').onclick=()=>{pick=null;setupPick();applyPick()};
+$('pickNone').onclick=()=>{pick=new Set();setupPick();applyPick()};
+$('pickTop').onclick=()=>{const sc=scoresById(),min=D.settings.min_viewers_final||8;
+  const top=[...sc].filter(([,o])=>o.n>=min).sort((a,b)=>b[1].t/b[1].n-a[1].t/a[1].n).slice(0,3).map(([id])=>id);
+  pick=new Set(top.length?top:[...sc.keys()].slice(0,3));setupPick();applyPick()};
+$('pickQ').addEventListener('input',setupPick);
+document.addEventListener('click',e=>{const d=$('fPick');if(d.open&&!d.contains(e.target))d.open=false});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('fPick').open){$('fPick').open=false;$('fPick').querySelector('summary').focus()}});
+
 // ---------------- Start-up: sign-in gate ----------------
 function setupStudies(){
   const s=$('fStudy');s.length=1;
   for(const x of D.studies)s.insertAdjacentHTML('beforeend',`<option value="${esc(x.id)}">${esc(x.id)} · ${esc(x.name)}${x.status==='closed'?' (closed)':''}</option>`);
 }
-function initCmp(){cmp.length=0;cmpColor.clear();const top=compute().rows.filter(r=>!r.provisional).sort((a,b)=>b.score-a.score).slice(0,3);top.forEach(r=>toggleCmp(r.id,true))}
 function startDemo(){
   demo=true;D=sampleData();$('gate').hidden=true;$('main').hidden=false;$('demoBanner').hidden=false;$('refresh').hidden=true;
-  setupStudies();initCmp();render();
+  setupStudies();setupPick();render();
 }
 function gate(title,text,extra){$('gate').hidden=false;$('main').hidden=true;$('gateTitle').textContent=title;$('gateText').textContent=text;$('gateExtra').innerHTML=extra||''}
 async function loadAndRender(){
   $('refresh').disabled=true;$('refresh').textContent='Loading…';
-  try{D=await loadData();setupStudies();if(!cmp.length)initCmp();render()}
+  try{D=await loadData();setupStudies();setupPick();render()}
   catch(e){gate('Couldn’t load results',e.message+'. If this mentions curve_cells, re-run supabase/schema.sql in the Supabase SQL Editor to add the dashboard view.')}
   finally{$('refresh').disabled=false;$('refresh').textContent='Refresh'}
 }
