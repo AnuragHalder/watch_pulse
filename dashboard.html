@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trailer performance · Watch Pulse</title>
 <script src="config.js"></script>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2048%2048'%3E%3Crect%20width='48'%20height='48'%20rx='11'%20fill='%230c0e12'/%3E%3Cg%20transform='translate(4.8%204.8)%20scale(.8)'%20fill='none'%20stroke='%23c8f169'%20stroke-width='4.2'%20stroke-linejoin='round'%20stroke-linecap='round'%3E%3Cpath%20d='M3%2024C9.5%2013.5%2016.5%209%2024%209s14.5%204.5%2021%2015c-6.5%2010.5-13.5%2015-21%2015S9.5%2034.5%203%2024Z'/%3E%3Cpath%20d='M9%2024h8.5l3-8%205.5%2016%203.5-11%202%203H39'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -20,6 +21,11 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
 h1{font-size:clamp(28px,4.5vw,40px);font-weight:800}
+.brandbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin-bottom:14px}
+.brandbar .home{display:inline-flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font:800 18px "Inter Tight",Inter,sans-serif}
+.brandbar .home svg{width:28px;height:auto}
+.brandbar .by{font-size:14px;color:var(--mute);text-decoration:none;padding-top:2px}
+.brandbar a:hover{text-decoration:underline;text-underline-offset:3px}
 h2{font-size:22px;font-weight:600}
 h3{font-size:17px;font-weight:600}
 a{color:var(--s1)}
@@ -125,6 +131,10 @@ pre{background:#0f1218;border:1px solid var(--line);border-radius:10px;padding:1
 </head>
 <body>
 <div class="wrap">
+  <div class="brandbar">
+    <a class="home" href="./" title="Open the Watch Pulse app"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M3 24C9.5 13.5 16.5 9 24 9s14.5 4.5 21 15c-6.5 10.5-13.5 15-21 15S9.5 34.5 3 24Z" fill="none" stroke="#c8f169" stroke-width="3.2" stroke-linejoin="round"/><path d="M9 24h8.5l3-8 5.5 16 3.5-11 2 3H39" fill="none" stroke="#c8f169" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Watch Pulse</span></a>
+    <a class="by" href="https://github.com/AnuragHalder" target="_blank" rel="noopener">by Anurag Halder</a>
+  </div>
   <div class="top">
     <h1>Trailer performance</h1>
     <div class="who" id="who"></div>

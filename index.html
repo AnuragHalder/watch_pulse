@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Watch Pulse</title>
 <script src="config.js"></script>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2048%2048'%3E%3Crect%20width='48'%20height='48'%20rx='11'%20fill='%230c0e12'/%3E%3Cg%20transform='translate(4.8%204.8)%20scale(.8)'%20fill='none'%20stroke='%23c8f169'%20stroke-width='4.2'%20stroke-linejoin='round'%20stroke-linecap='round'%3E%3Cpath%20d='M3%2024C9.5%2013.5%2016.5%209%2024%209s14.5%204.5%2021%2015c-6.5%2010.5-13.5%2015-21%2015S9.5%2034.5%203%2024Z'/%3E%3Cpath%20d='M9%2024h8.5l3-8%205.5%2016%203.5-11%202%203H39'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -19,12 +20,17 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
 h1{font-size:clamp(30px,6vw,46px);font-weight:800}
+.brand{display:flex;align-items:center;flex-wrap:wrap;gap:6px clamp(10px,2vw,16px)}
+.brand .logo{width:clamp(34px,6.2vw,48px);height:auto;flex:none}
+.by{align-self:flex-end;margin-bottom:.4em;font-size:15px;color:var(--mute);text-decoration:none;white-space:nowrap}
+.by:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.by:focus-visible{outline:3px solid var(--sky);outline-offset:3px;border-radius:4px}
 h2{font-size:22px;font-weight:600;margin-bottom:12px}
 .wrap{max-width:980px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
 .lede{color:var(--mute);max-width:62ch;margin:10px 0 0}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:20px}
-.step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid var(--line)}
-.step:first-child{border-top:0}
+.step{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;padding:14px 0}
+.step:not([hidden])~.step:not([hidden]){border-top:1px solid var(--line)}
 #setup{counter-reset:st}
 .step .n::before{counter-increment:st;content:counter(st)}
 .pform{display:grid;gap:16px;margin-top:12px;max-width:560px}
@@ -124,7 +130,11 @@ ul.moments button{min-height:36px;padding:0 12px;font-size:14px}
 </head>
 <body>
 <div class="wrap">
-  <h1>Watch Pulse</h1>
+  <header class="brand">
+    <svg class="logo" viewBox="0 0 48 48" role="img" aria-label="Watch Pulse logo"><path d="M3 24C9.5 13.5 16.5 9 24 9s14.5 4.5 21 15c-6.5 10.5-13.5 15-21 15S9.5 34.5 3 24Z" fill="none" stroke="#c8f169" stroke-width="3.2" stroke-linejoin="round"/><path d="M9 24h8.5l3-8 5.5 16 3.5-11 2 3H39" fill="none" stroke="#c8f169" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <h1>Watch Pulse</h1>
+    <a class="by" href="https://github.com/AnuragHalder" target="_blank" rel="noopener">by Anurag Halder</a>
+  </header>
   <p class="lede">Watch any video while your front camera tracks where you look and how you react. At the end you get an engagement score and a second-by-second timeline. Everything runs on your device, and no camera frames leave it.</p>
 
   <section id="setup" class="card">
